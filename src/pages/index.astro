@@ -44,7 +44,7 @@ const journalDisplay =
       <h1 id="hero-title">{site.hero.title}</h1>
       <p class="hero__summary">{site.hero.summary}</p>
       <div class="hero__actions">
-        <ArrowLink href="/studio/" label="浏览作品" />
+        <ArrowLink href="/studio/" label="浏览作品" class="hero__primary" />
         <ArrowLink href="/journal/" label="阅读文章" />
       </div>
     </div>
@@ -78,7 +78,11 @@ const journalDisplay =
       <ArrowLink slot="action" href="/studio/" label="查看全部作品" />
     </SectionHeading>
     {studioDisplay.length > 0 ? (
-      <EntryList entries={studioDisplay} label="精选作品列表" />
+      <EntryList
+        entries={studioDisplay}
+        label="精选作品列表"
+        class="entry-list--studio"
+      />
     ) : (
       <EmptyState
         title="作品正在准备中。"
@@ -97,7 +101,11 @@ const journalDisplay =
       <ArrowLink slot="action" href="/journal/" label="查看全部文章" />
     </SectionHeading>
     {journalDisplay.length > 0 ? (
-      <EntryList entries={journalDisplay} label="最新文章列表" />
+      <EntryList
+        entries={journalDisplay}
+        label="最新文章列表"
+        class="entry-list--journal"
+      />
     ) : (
       <EmptyState
         title="第一篇文章还在酝酿中。"

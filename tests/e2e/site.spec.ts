@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const coreRoutes = [
@@ -70,6 +71,23 @@ test.describe("site structure", () => {
     }
   });
 
+  test("footer navigation keeps every primary destination", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const navigation = page.getByRole("navigation", { name: "页脚导航" });
+    await expect(navigation.getByRole("link")).toHaveCount(
+      primaryNavigation.length,
+    );
+
+    for (const item of primaryNavigation) {
+      await expect(
+        navigation.getByRole("link", { name: item.label, exact: true }),
+      ).toHaveAttribute("href", item.href);
+    }
+  });
+
   test("home sections keep their semantic order and core headings", async ({
     page,
   }, testInfo) => {
@@ -124,6 +142,53 @@ test.describe("site structure", () => {
         /\S+/,
       );
     }
+  });
+
+  test("production home exposes both empty states and real zero counts", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop-chromium",
+      "The production home empty states are covered in the desktop project.",
+    );
+
+    await page.goto("/");
+
+    for (const id of ["featured-studio", "latest-journal"] as const) {
+      const section = page.locator(`main > section[aria-labelledby="${id}"]`);
+      await expect(section.getByRole("status")).toHaveCount(1);
+      await expect(
+        section.getByRole("status").getByRole("heading", {
+          level: 2,
+        }),
+      ).toHaveText(/\S+/);
+    }
+
+    const studioMetric = page
+      .locator("main dl > div")
+      .filter({ has: page.locator("dt", { hasText: /^作品$/ }) });
+    const journalMetric = page
+      .locator("main dl > div")
+      .filter({ has: page.locator("dt", { hasText: /^文章$/ }) });
+    await expect(studioMetric.locator("dd")).toHaveText("00");
+    await expect(journalMetric.locator("dd")).toHaveText("00");
+    await expect(page.getByText(/仅供开发预览/)).toHaveCount(0);
+  });
+
+  test("the production topics index explains its empty state", async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop-chromium",
+      "The production topics empty state is covered in the desktop project.",
+    );
+
+    await page.goto("/topics/");
+    const emptyState = page.locator("main [role='status']");
+    await expect(emptyState).toHaveCount(1);
+    await expect(emptyState.getByRole("heading", { level: 2 })).toHaveText(
+      /\S+/,
+    );
   });
 
   test("RSS is served as an XML feed", async ({ request }, testInfo) => {
@@ -206,48 +271,137 @@ test.describe("site structure", () => {
     }
   });
 
-  test("theme toggle updates data-theme and persists through reload", async ({
+  test("system theme changes are followed until a manual theme choice persists", async ({
     page,
   }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
-    await page.evaluate(() => window.localStorage.removeItem("alune-theme"));
-    await page.reload();
 
     const root = page.locator("html");
-    const initialTheme = await root.getAttribute("data-theme");
-    expect(initialTheme).toMatch(/^(light|dark)$/);
-    await expect(page.locator("[data-theme-toggle]").first()).toHaveAttribute(
-      "aria-label",
-      /主题/,
-    );
-
-    await page.locator("[data-theme-toggle]").first().click();
-
-    const changedTheme = await root.getAttribute("data-theme");
-    expect(changedTheme).toBe(initialTheme === "dark" ? "light" : "dark");
+    const toggle = page.locator("[data-theme-toggle]").first();
     expect(
       await page.evaluate(() => window.localStorage.getItem("alune-theme")),
-    ).toBe(changedTheme);
+    ).toBeNull();
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(root).toHaveAttribute("data-theme", "light");
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(
+      await page.evaluate(() => window.localStorage.getItem("alune-theme")),
+    ).toBeNull();
+
+    await toggle.click();
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await page.evaluate(() => window.localStorage.getItem("alune-theme")),
+    ).toBe("dark");
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
 
     await page.reload();
-    await expect(root).toHaveAttribute("data-theme", changedTheme!);
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("[data-theme-toggle]").first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
-  test("the generated not-found document renders when exposed by the build", async ({
+  test("keyboard can skip navigation and operate the mobile menu and theme", async ({
     page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name !== "desktop-chromium",
-      "The not-found document is covered in the desktop project.",
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/");
+
+    const skipLink = page.getByRole("link", { name: "跳转到主要内容" });
+    await page.keyboard.press("Tab");
+    await expect(skipLink).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#main-content$/);
+    await expect(page.locator("#main-content")).toBeFocused();
+
+    const menu = page.locator("details.site-header__menu");
+    const summary = menu.locator("summary");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveAttribute("open", "");
+    await expect(
+      menu.getByRole("navigation", { name: "移动导航" }),
+    ).toBeVisible();
+
+    const toggle = page.locator("[data-theme-toggle]").first();
+    const currentTheme = await page.locator("html").getAttribute("data-theme");
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    const changedTheme = currentTheme === "dark" ? "light" : "dark";
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      changedTheme,
     );
+    await expect(toggle).toHaveAttribute(
+      "aria-pressed",
+      changedTheme === "dark" ? "true" : "false",
+    );
+  });
+
+  test("theme controls remain usable when browser storage is unavailable", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        get() {
+          throw new DOMException("Storage is unavailable", "SecurityError");
+        },
+      });
+    });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+
+    const toggle = page.locator("[data-theme-toggle]").first();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await toggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("reduced motion disables smooth page scrolling and control transitions", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    const motion = await page
+      .locator("[data-theme-toggle]")
+      .first()
+      .evaluate((element) => {
+        const transition = getComputedStyle(element).transitionDuration;
+        const transitionMs = transition.endsWith("ms")
+          ? Number.parseFloat(transition)
+          : Number.parseFloat(transition) * 1000;
+        return {
+          scrollBehavior: getComputedStyle(document.documentElement)
+            .scrollBehavior,
+          transitionMs,
+        };
+      });
+    expect(motion.scrollBehavior).toBe("auto");
+    expect(motion.transitionMs).toBeLessThanOrEqual(1);
+  });
+
+  test("the generated 404 document renders directly with recovery and noindex", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
 
     const response = await page.goto("/404.html");
-    if (!response || response.status() !== 200) {
-      test.skip(
-        true,
-        "This preview does not expose Astro's generated 404.html document.",
-      );
-    }
+    expect(response?.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe("/404.html");
 
     await expect(page.locator("main")).toBeVisible();
     await expect(
@@ -257,6 +411,25 @@ test.describe("site structure", () => {
       "content",
       /noindex/i,
     );
+    await expect(page.getByRole("link", { name: "返回首页" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa"])
+      .analyze();
+    expect(
+      results.violations,
+      `404.html has axe violations: ${results.violations
+        .map(({ id, help }) => `${id} (${help})`)
+        .join(", ")}`,
+    ).toEqual([]);
   });
 });
 
@@ -295,6 +468,39 @@ test.describe("mobile navigation", () => {
       await expect(
         page.locator("main").getByRole("heading", { level: 1 }),
       ).toBeVisible();
+    }
+  });
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("main content, skip link, and the native mobile menu remain usable", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/");
+
+    await expect(
+      page.locator("main").getByRole("heading", { level: 1 }),
+    ).toBeVisible();
+    await page.keyboard.press("Tab");
+    const skipLink = page.getByRole("link", { name: "跳转到主要内容" });
+    await expect(skipLink).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#main-content$/);
+
+    const menu = page.locator("details.site-header__menu");
+    const summary = menu.locator("summary");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveAttribute("open", "");
+    const navigation = menu.getByRole("navigation", { name: "移动导航" });
+    await expect(navigation).toBeVisible();
+    for (const item of primaryNavigation) {
+      await expect(
+        navigation.getByRole("link", { name: item.label, exact: true }),
+      ).toHaveAttribute("href", item.href);
     }
   });
 });

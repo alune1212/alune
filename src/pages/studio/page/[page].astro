@@ -35,6 +35,10 @@ const items = page.items.map(studioViewModel);
   description="更多已归档的项目、工具、开源作品与实验。"
   bodyClass="studio-page"
 >
-  <EntryList entries={items} label={`作品第 ${page.currentPage} 页`} />
+  <EntryList
+    entries={items}
+    label={`作品第 ${page.currentPage} 页`}
+    class="entry-list--studio"
+  />
   <Pagination section="studio" {...page} />
 </ListingLayout>

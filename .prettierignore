@@ -1,0 +1,5 @@
+# Keep generated skills and the imported design reference in their source format.
+/.agents/skills/
+/.claude/skills/
+/.grok/skills/
+/DESIGN.md

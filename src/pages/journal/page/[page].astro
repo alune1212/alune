@@ -35,6 +35,10 @@ const items = page.items.map(journalViewModel);
   description="更多归档中的长文、笔记、开发日志与近况更新。"
   bodyClass="journal-page"
 >
-  <EntryList entries={items} label={`文章第 ${page.currentPage} 页`} />
+  <EntryList
+    entries={items}
+    label={`文章第 ${page.currentPage} 页`}
+    class="entry-list--journal"
+  />
   <Pagination section="journal" {...page} />
 </ListingLayout>

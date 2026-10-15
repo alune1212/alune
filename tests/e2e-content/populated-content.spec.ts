@@ -11,7 +11,9 @@ const pageRoutes = [
   "/now/",
   "/topics/",
   "/topics/shared-topic/",
+  "/topics/long-title-topic/",
   "/studio/nested/anchor/",
+  "/studio/long-title/",
   "/journal/notes/anchor/",
 ] as const;
 
@@ -86,22 +88,101 @@ test("draft content is absent from lists, topics, feed, and generated routes", a
   expect(feed).not.toContain("Fixture Draft Secret");
 });
 
-test("content routes have no WCAG A/AA violations or horizontal overflow", async ({
+test("populated content routes have no axe violations or horizontal overflow in either theme", async ({
   page,
 }) => {
-  for (const route of [
-    "/studio/nested/anchor/",
-    "/journal/notes/anchor/",
-    "/topics/shared-topic/",
-  ]) {
-    await page.goto(route);
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa"])
-      .analyze();
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+
+    for (const route of [
+      "/studio/nested/anchor/",
+      "/studio/long-title/",
+      "/journal/notes/anchor/",
+      "/topics/shared-topic/",
+    ]) {
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(
+        results.violations,
+        `${route} (${theme}): ${results.violations
+          .map(({ id }) => id)
+          .join(", ")}`,
+      ).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        `${route} (${theme}) should not overflow horizontally`,
+      ).toBe(true);
+    }
+  }
+});
+
+test("narrow screens keep long Chinese titles, code, and tables within the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto("/studio/long-title/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const title = page.locator("main h1");
+    await expect(title).toHaveText(
+      "这个标题故意写得很长，用来确认中文作品标题在窄屏中能够连续换行且不出现横向溢出的展示样例",
+    );
+    const titleOverflow = await title.evaluate((element) => ({
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(titleOverflow.scrollHeight).toBeLessThanOrEqual(
+      titleOverflow.clientHeight,
+    );
+    expect(titleOverflow.scrollWidth).toBeLessThanOrEqual(
+      titleOverflow.clientWidth,
+    );
     expect(
-      results.violations,
-      `${route}: ${results.violations.map(({ id }) => id).join(", ")}`,
-    ).toEqual([]);
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+
+    await page.goto("/journal/notes/anchor/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+    const code = page.locator(".prose pre");
+    await expect(code).toBeVisible();
+    const codeOverflow = await code.evaluate((element) => ({
+      overflowX: getComputedStyle(element).overflowX,
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(codeOverflow.overflowX).toMatch(/auto|scroll/);
+    expect(codeOverflow.scrollWidth).toBeGreaterThan(codeOverflow.clientWidth);
+
+    const table = page.locator(".prose table");
+    await expect(table).toBeVisible();
+    await expect(table).toHaveAttribute("tabindex", "0");
+    const tableOverflow = await table.evaluate((element) => ({
+      overflowX: getComputedStyle(element).overflowX,
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(tableOverflow.overflowX).toMatch(/auto|scroll/);
+    expect(tableOverflow.scrollWidth).toBeGreaterThan(
+      tableOverflow.clientWidth,
+    );
+    await table.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => table.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -43,6 +43,7 @@ const label = topicLabel(topic);
     <h2 id="topic-studio">作品</h2>
     <EntryList
       entries={studioItems}
+      class="entry-list--studio"
       label={`${label} 主题下的作品`}
       emptyTitle="这个主题下还没有作品。"
     />
@@ -51,6 +52,7 @@ const label = topicLabel(topic);
     <h2 id="topic-journal">文章</h2>
     <EntryList
       entries={journalItems}
+      class="entry-list--journal"
       label={`${label} 主题下的文章`}
       emptyTitle="这个主题下还没有文章。"
     />
