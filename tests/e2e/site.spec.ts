@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const coreRoutes = [
   "/",
@@ -15,6 +15,29 @@ const primaryNavigation = [
   { label: "文章", href: "/journal/" },
   { label: "关于", href: "/about/" },
 ] as const;
+
+async function emulateSystemThemeAndWaitForChange(
+  page: Page,
+  colorScheme: "light" | "dark",
+): Promise<void> {
+  // Finish registering before emulation so a fast media change cannot be missed.
+  await page.evaluate(() => {
+    Reflect.set(
+      window,
+      "themeChangeHandled",
+      new Promise<void>((resolve) => {
+        const media = window.matchMedia("(prefers-color-scheme: dark)");
+        media.addEventListener(
+          "change",
+          () => window.requestAnimationFrame(() => resolve()),
+          { once: true },
+        );
+      }),
+    );
+  });
+  await page.emulateMedia({ colorScheme });
+  await page.evaluate(() => Reflect.get(window, "themeChangeHandled"));
+}
 
 test.describe("site structure", () => {
   test("core routes render a document with a main heading", async ({
@@ -299,8 +322,8 @@ test.describe("site structure", () => {
       await page.evaluate(() => window.localStorage.getItem("alune-theme")),
     ).toBe("dark");
 
-    await page.emulateMedia({ colorScheme: "dark" });
-    await page.emulateMedia({ colorScheme: "light" });
+    await emulateSystemThemeAndWaitForChange(page, "dark");
+    await emulateSystemThemeAndWaitForChange(page, "light");
     await expect(root).toHaveAttribute("data-theme", "dark");
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
 
@@ -360,14 +383,119 @@ test.describe("site structure", () => {
         },
       });
     });
-    await page.emulateMedia({ colorScheme: "light" });
+    const root = page.locator("html");
+    const toggle = page.locator("[data-theme-toggle]").first();
+
+    for (const systemTheme of ["light", "dark"] as const) {
+      const otherTheme = systemTheme === "dark" ? "light" : "dark";
+      const otherLabel = otherTheme === "dark" ? "深色" : "浅色";
+      const systemLabel = systemTheme === "dark" ? "深色" : "浅色";
+
+      await page.emulateMedia({ colorScheme: systemTheme });
+      await page.goto("/");
+      await expect(root).toHaveAttribute("data-theme", systemTheme);
+      await expect(toggle).toHaveAttribute(
+        "aria-pressed",
+        String(systemTheme === "dark"),
+      );
+      await expect(toggle).toHaveAccessibleName(`切换到${otherLabel}主题`);
+
+      await page.emulateMedia({ colorScheme: otherTheme });
+      await expect(root).toHaveAttribute("data-theme", otherTheme);
+      await expect(toggle).toHaveAttribute(
+        "aria-pressed",
+        String(otherTheme === "dark"),
+      );
+      await expect(toggle).toHaveAccessibleName(`切换到${systemLabel}主题`);
+
+      await toggle.click();
+      await expect(root).toHaveAttribute("data-theme", systemTheme);
+      await expect(toggle).toHaveAttribute(
+        "aria-pressed",
+        String(systemTheme === "dark"),
+      );
+      await expect(toggle).toHaveAccessibleName(`切换到${otherLabel}主题`);
+
+      await emulateSystemThemeAndWaitForChange(page, systemTheme);
+      await emulateSystemThemeAndWaitForChange(page, otherTheme);
+      await expect(root).toHaveAttribute("data-theme", systemTheme);
+
+      await page.reload();
+      await expect(root).toHaveAttribute("data-theme", otherTheme);
+
+      const desktopArticleLink = page
+        .getByRole("navigation", { name: "主导航" })
+        .getByRole("link", { name: "文章", exact: true });
+      if (await desktopArticleLink.isVisible()) {
+        await desktopArticleLink.click();
+      } else {
+        const menu = page.locator("details.site-header__menu");
+        await menu.locator("summary").click();
+        await menu.getByRole("link", { name: "文章", exact: true }).click();
+      }
+      await expect(page).toHaveURL(/\/journal\/$/);
+      await expect(root).toHaveAttribute("data-theme", otherTheme);
+      await expect(
+        page.locator("[data-theme-toggle]").first(),
+      ).toHaveAccessibleName(`切换到${systemLabel}主题`);
+    }
+  });
+
+  test("manual theme choice wins when storage writes are denied", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("Storage is read-only", "SecurityError");
+      };
+    });
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
 
+    const root = page.locator("html");
     const toggle = page.locator("[data-theme-toggle]").first();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(root).toHaveAttribute("data-theme", "dark");
     await toggle.click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(root).toHaveAttribute("data-theme", "light");
+    expect(
+      await page.evaluate(() => window.localStorage.getItem("alune-theme")),
+    ).toBeNull();
+
+    await emulateSystemThemeAndWaitForChange(page, "light");
+    await emulateSystemThemeAndWaitForChange(page, "dark");
+    await expect(root).toHaveAttribute("data-theme", "light");
+
+    await page.reload();
+    await expect(root).toHaveAttribute("data-theme", "dark");
+  });
+
+  test("theme storage events sync across pages and removal restores system following", async ({
+    page,
+    context,
+  }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/");
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("data-theme", "dark");
+
+    const otherPage = await context.newPage();
+    await otherPage.goto("/");
+    await otherPage.evaluate(() => {
+      window.localStorage.setItem("alune-theme", "light");
+    });
+    await expect(root).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("[data-theme-toggle]").first()).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    await otherPage.evaluate(() => {
+      window.localStorage.removeItem("alune-theme");
+    });
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(root).toHaveAttribute("data-theme", "light");
+    await otherPage.close();
   });
 
   test("reduced motion disables smooth page scrolling and control transitions", async ({

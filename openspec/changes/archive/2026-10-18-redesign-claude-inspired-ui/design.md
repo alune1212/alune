@@ -6,7 +6,7 @@
 
 正式作品与文章仍为空，开发预览数据和隔离测试内容承担有内容场景。首页的四段语义顺序、详情关系、导航及发布保护已有测试；不能把视觉改造当成内容发布。
 
-根 [DESIGN.md](../../../DESIGN.md) 是用户提供的 Claude 官网风格分析参考。当前 [设计方向](../../../docs/design-direction.md) 是本站视觉与无障碍原则的 canonical 文档，最终 CSS tokens 位于 `global.css`。参考稿中的专属品牌标记、产品组件和英文标题参数不直接成为本站要求。
+根 [DESIGN.md](../../../../DESIGN.md) 是用户提供的 Claude 官网风格分析参考。当前 [设计方向](../../../../docs/design-direction.md) 是本站视觉与无障碍原则的 canonical 文档，最终 CSS tokens 位于 `global.css`。参考稿中的专属品牌标记、产品组件和英文标题参数不直接成为本站要求。
 
 ## Goals / Non-Goals
 
@@ -117,18 +117,20 @@ alune / 现有说明 / 页脚导航 / 版权
 
 保留 `data-theme`、`alune-theme` 存储键、主题控制器的异常处理、跨页持久化与系统跟随。浅/深的显式主题和无脚本媒体查询回退更新同一组颜色。当前主题控件已更新 `aria-pressed` 和下一主题名称，不另写控制器。
 
+核验发现既有控制器在本地存储被拒时会将缺失的主题属性误判为浅色。本次修复让初始化沿用系统偏好；存储不可写时，当前页面仍记住手动选择，后续系统变化不覆盖它。刷新或跳转后无法恢复未写入的偏好，重新跟随系统；正常存储的跨页持久化与同步仍保留。
+
 保留 `<details>` 移动菜单和现有断点约 768px；只改变样式与间距。所有独立操作目标至少 44px，内联正文链接不强制占据 44px 方框。保留跳转 `#main-content`、导航名称与当前栏目语义。
 
 `BaseLayout.astro` 的两项 `theme-color` 从旧颜色同步为新浅/深画布，沿用其按系统偏好选择的机制；本次不扩展浏览器地址栏与手动主题的联动逻辑。favicon 与默认 OG 图只调整现有 SVG 的配色，保留路径、形状、文字和结构，不生成新品牌标识。独立 SVG 与 HTML meta 必须包含静态色值，验收时对照 CSS 画布/品牌角色，不为此新增生成器。
 
-**取舍：** 原生菜单和现有主题控制器已满足行为需求，引入抽屉库或新的脚本状态只会增加回归面。
+**取舍：** 继续使用原生菜单和现有主题控制器，只修复已验证的异常边界，不引入抽屉库或重复控制器。
 
 ### 6. 具体改动范围与文档归属
 
 | 范围                               | 预期触点                                                                                                                                                                                                                          |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 颜色、排版、页面节奏、响应式、正文 | `src/styles/global.css`                                                                                                                                                                                                           |
-| 外壳与共享模板                     | `src/layouts/BaseLayout.astro`、`ListingLayout.astro`、`ContentLayout.astro`                                                                                                                                                      |
+| 外壳与共享模板                     | `src/layouts/BaseLayout.astro`、`ListingLayout.astro`、`ContentLayout.astro`；核验修复涉及 `src/scripts/theme-controller.ts`                                                                                                      |
 | 控件与条目                         | `SiteHeader.astro`、`SiteFooter.astro`、`ThemeToggle.astro`、`EntryList.astro`、`EntryPreview.astro`、`ArrowLink.astro`、`SectionHeading.astro`、`EmptyState.astro`、`Pagination.astro`、`TopicList.astro`；仅在 CSS 不足时改结构 |
 | 页面编排/类别标识                  | 首页、`studio` / `journal` 列表及分页、主题索引/详情、关于、近况、404 的现有 `.astro` 文件                                                                                                                                        |
 | 品牌配色                           | `public/favicon.svg`、`public/og-default.svg`                                                                                                                                                                                     |
@@ -136,7 +138,7 @@ alune / 现有说明 / 页脚导航 / 版权
 | 回归与增量测试                     | `tests/e2e/site.spec.ts`、`accessibility.spec.ts`、`tests/e2e-content/populated-content.spec.ts`；必要时只扩展隔离 fixture                                                                                                        |
 | 长期设计原则与预览                 | `docs/design-direction.md`、README 的现有开发预览图与说明                                                                                                                                                                         |
 
-不改 `src/content/`、`site.config.json`、导航文案/顺序、schema、view models、分页与集合函数。调用处的 class 修改不改变 getStaticPaths 或内容读取。主题脚本无需功能重写。
+不改 `src/content/`、`site.config.json`、导航文案/顺序、schema、view models、分页与集合函数。调用处的 class 修改不改变 getStaticPaths 或内容读取。主题脚本仅修复存储受限时的偏好处理，不另建控制器。
 
 实施时在 `docs/design-direction.md` 增加根参考稿的链接、本站适配原则和双主题边界，保持实际颜色在 CSS 中维护。没有新业务术语，也没有难以逆转的架构决定，本次不新建 CONTEXT 词汇表或 ADR。
 

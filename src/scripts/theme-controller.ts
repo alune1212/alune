@@ -40,20 +40,31 @@ function setTheme(theme: Theme, persist = false): void {
   updateControls(theme);
 }
 
-const initialTheme = root.dataset.theme === "dark" ? "dark" : "light";
+let manuallySelected = false;
+const initialTheme: Theme =
+  root.dataset.theme === "dark"
+    ? "dark"
+    : root.dataset.theme === "light"
+      ? "light"
+      : media.matches
+        ? "dark"
+        : "light";
 setTheme(initialTheme);
 
 document
   .querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")
   .forEach((button) => {
     button.addEventListener("click", () => {
+      manuallySelected = true;
       const current = root.dataset.theme === "dark" ? "dark" : "light";
       setTheme(current === "dark" ? "light" : "dark", true);
     });
   });
 
 const followSystem = (event: MediaQueryListEvent | MediaQueryList): void => {
-  if (!readStoredTheme()) setTheme(event.matches ? "dark" : "light");
+  if (!manuallySelected && !readStoredTheme()) {
+    setTheme(event.matches ? "dark" : "light");
+  }
 };
 if (typeof media.addEventListener === "function") {
   media.addEventListener("change", followSystem);
@@ -67,8 +78,10 @@ if (typeof media.addEventListener === "function") {
 window.addEventListener("storage", (event) => {
   if (event.key !== STORAGE_KEY) return;
   if (event.newValue === "dark" || event.newValue === "light") {
+    manuallySelected = true;
     setTheme(event.newValue);
   } else if (event.newValue === null) {
+    manuallySelected = false;
     setTheme(media.matches ? "dark" : "light");
   }
 });

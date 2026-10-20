@@ -1,0 +1,21 @@
+# Only send the inputs used by the static build.
+*
+!.node-version
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!astro.config.ts
+!tsconfig.json
+!src/
+!src/**
+!public/
+!public/**
+!docker/
+!docker/nginx.conf
+
+**/.env
+**/.env.*
+**/.git
+**/node_modules
+**/.DS_Store
+**/*.log

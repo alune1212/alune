@@ -2,23 +2,24 @@
 
 ## 技术边界
 
-alune 是单包 Astro 静态站点。Astro 在构建期读取配置和仓库内容，输出可由任意静态文件服务器托管的 HTML、CSS 与必要 JavaScript。
+alune 是单包 Astro 静态站点。Astro 在构建期读取配置和仓库内容，输出可由任意静态文件服务器托管的 HTML、CSS 与必要 JavaScript。本机容器的应用内容仅为构建后的 `dist/`，由 Nginx 提供静态文件。
 
 当前使用的构建能力包括 Astro Content Collections、MDX、sitemap 和 RSS 生成。它们都不改变当前边界：仓库没有后端 API、SSR、数据库、登录、CMS、队列、定时任务或部署 workflow。
 
 ## 单一事实来源
 
-| 事实              | 来源                                          |
-| ----------------- | --------------------------------------------- |
-| Node.js 版本      | `.node-version`                               |
-| pnpm 版本         | `package.json` 的 `packageManager`            |
-| 依赖与脚本        | `package.json`、`pnpm-lock.yaml`              |
-| pnpm 安装策略     | `pnpm-workspace.yaml`                         |
-| 站点资料          | `src/config/site.config.json`                 |
-| 主导航            | `src/config/site.ts`                          |
-| 内容集合与 schema | `src/content.config.ts`、`src/lib/content.ts` |
-| 页面与输出路由    | `src/pages/`、`astro.config.ts`               |
-| CI 行为           | `.github/workflows/ci.yml`                    |
+| 事实              | 来源                                                               |
+| ----------------- | ------------------------------------------------------------------ |
+| Node.js 版本      | `.node-version`                                                    |
+| pnpm 版本         | `package.json` 的 `packageManager`                                 |
+| 依赖与脚本        | `package.json`、`pnpm-lock.yaml`                                   |
+| pnpm 安装策略     | `pnpm-workspace.yaml`                                              |
+| 站点资料          | `src/config/site.config.json`                                      |
+| 主导航            | `src/config/site.ts`                                               |
+| 内容集合与 schema | `src/content.config.ts`、`src/lib/content.ts`                      |
+| 页面与输出路由    | `src/pages/`、`astro.config.ts`                                    |
+| CI 行为           | `.github/workflows/ci.yml`                                         |
+| 本机容器预览      | `Dockerfile`、`compose.yaml`、`.dockerignore`、`docker/nginx.conf` |
 
 `pnpm-workspace.yaml` 没有声明子包；它只承载 pnpm 的依赖构建许可、版本覆盖和发布年龄例外。项目仍然是单包，而不是 monorepo。
 
@@ -66,6 +67,40 @@ pnpm dev
 
 首次执行 E2E 前运行 `pnpm exec playwright install chromium`。CI 使用锁文件安装依赖，运行一次 `pnpm check` 并复用其 `dist`，再安装 Chromium、执行 `pnpm e2e:ci`；隔离内容套件单独构建临时站点。正式仓库仍不把 `check:release` 作为普通 CI 门禁，CI 只验证，不部署。
 
+## 本机容器预览
+
+Docker Compose 使用 `desktop-linux` context，项目名为 `alune-local`，服务名为 `web`，本地镜像为 `alune:local`。服务只绑定 `127.0.0.1:18086`，不会对局域网或公网开放。容器只托管 Astro 生产构建生成的 `dist/`，没有 volume 或后端服务；开发模式显示的作品和文章结构示例不会进入镜像。源码变更后需要重新构建镜像。
+
+构建并启动容器，等待健康检查通过：
+
+```bash
+docker --context desktop-linux compose up -d --build --wait
+```
+
+打开 `http://127.0.0.1:18086/`。查看服务状态和停止当前项目：
+
+```bash
+docker --context desktop-linux compose ps
+docker --context desktop-linux compose down
+```
+
+构建阶段会验证 Node.js 与 `.node-version` 一致，从 `package.json` 的 `packageManager` 安装 pnpm，并使用 `pnpm install --frozen-lockfile` 安装依赖。Dockerfile 固定 Node 镜像的版本标签和 digest；升级 `.node-version` 时必须同步更新这两项，否则版本断言会拒绝构建。Nginx 对响应设置 `Cache-Control: no-cache`，让浏览器重新验证缓存；静态详情路由按输出目录的尾斜线规则解析，XML 使用 `application/xml`。未知路径返回 HTTP 404 并显示 `404.html`；直接访问 `/404.html` 返回 HTTP 200。Compose 配置在进程退出后自动重启服务，并以首页请求作为健康检查。
+
+更新镜像前，如果已有 `alune:local`，先保存当前版本：
+
+```bash
+docker --context desktop-linux image tag alune:local alune:rollback
+```
+
+如果新镜像未通过健康检查，恢复标签并用原镜像重建容器：
+
+```bash
+docker --context desktop-linux image tag alune:rollback alune:local
+docker --context desktop-linux compose up -d --no-build --wait
+```
+
+首次部署失败时，可运行 `docker --context desktop-linux compose down` 清理本项目创建的容器和网络；无需停止或清理其他容器。
+
 ## 内容与依赖维护
 
 新增内容时从 `src/content/_templates/` 复制对应模板，并遵循 [内容指南](content-guide.md)。修改 schema 时同步模板、内容指南和单元测试；修改页面或交互时同步 Playwright 覆盖。
@@ -95,7 +130,7 @@ pnpm e2e
 
 自动检查识别 TODO、TBD、replace-me、待填写、待补充、占位和当前回退文案等明确标记；示例域名与英文 `placeholder` 只检查配置和 frontmatter 值。它不判断文案是否完整、事实是否真实或链接是否属于维护者，发布前仍需人工复核。frontmatter 注释不作为公开文案检查；正文中的 TODO 等标记（包括代码示例）仍会触发保护。
 
-当前仓库尚未满足这些条件，因此该命令应失败；普通工程验收使用 `pnpm check` 和 `pnpm e2e`。确定域名、托管、缓存与回滚方案后，才能新增部署配置。
+当前仓库尚未满足这些条件，因此该命令应因占位资料和内容未补齐而失败；普通工程验收使用 `pnpm check` 和 `pnpm e2e`。本机 Docker 预览不改变发布状态。确定域名、托管、缓存与回滚方案后，才能新增正式部署配置。
 
 ## 常见排查
 
