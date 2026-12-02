@@ -2,10 +2,9 @@
 import EntryList from "../../components/EntryList.astro";
 import Pagination from "../../components/Pagination.astro";
 import TopicList from "../../components/TopicList.astro";
-import type { TopicItem } from "../../components/types";
 import ListingLayout from "../../layouts/ListingLayout.astro";
 import { getStudioEntries } from "../../lib/collections";
-import { countTopics, topicLabel } from "../../lib/topics";
+import { topicSummaries } from "../../lib/topics";
 import { paginate } from "../../lib/pagination";
 import { studioPreviewEntries } from "../../lib/preview";
 import { studioViewModel } from "../../lib/view-models";
@@ -15,14 +14,7 @@ const page = paginate(entries, 1);
 const items = page.items.map(studioViewModel);
 const displayItems =
   import.meta.env.DEV && items.length === 0 ? studioPreviewEntries : items;
-const topicCounts = countTopics(entries.map((entry) => entry.data));
-const topics: TopicItem[] = Object.entries(topicCounts).map(
-  ([slug, count]) => ({
-    slug,
-    label: topicLabel(slug),
-    count,
-  }),
-);
+const topics = topicSummaries(entries);
 ---
 
 <ListingLayout

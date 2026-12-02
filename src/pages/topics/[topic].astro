@@ -2,7 +2,7 @@
 import EntryList from "../../components/EntryList.astro";
 import ListingLayout from "../../layouts/ListingLayout.astro";
 import { getJournalEntries, getStudioEntries } from "../../lib/collections";
-import { deriveUsedTopics, topicLabel } from "../../lib/topics";
+import { groupEntriesByTopic, topicLabel } from "../../lib/topics";
 import { journalViewModel, studioViewModel } from "../../lib/view-models";
 
 export async function getStaticPaths() {
@@ -10,27 +10,23 @@ export async function getStaticPaths() {
     getStudioEntries(),
     getJournalEntries(),
   ]);
-  const topics = deriveUsedTopics(
-    [...studio, ...journal].map((entry) => entry.data),
-    {
-      production: import.meta.env.PROD,
-    },
-  );
-  return topics.map((topic) => ({ params: { topic } }));
+  return groupEntriesByTopic([...studio, ...journal])
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([topic, entries]) => ({
+      params: { topic },
+      props: {
+        studioItems: entries
+          .filter((entry) => entry.collection === "studio")
+          .map(studioViewModel),
+        journalItems: entries
+          .filter((entry) => entry.collection === "journal")
+          .map(journalViewModel),
+      },
+    }));
 }
 
-const topic = Astro.params.topic ?? "";
-const [studio, journal] = await Promise.all([
-  getStudioEntries(),
-  getJournalEntries(),
-]);
-const studioItems = studio
-  .filter((entry) => entry.data.topics.includes(topic))
-  .map(studioViewModel);
-const journalItems = journal
-  .filter((entry) => entry.data.topics.includes(topic))
-  .map(journalViewModel);
-const label = topicLabel(topic);
+const { studioItems, journalItems } = Astro.props;
+const label = topicLabel(Astro.params.topic);
 ---
 
 <ListingLayout

@@ -1,21 +1,15 @@
 ---
 import EmptyState from "../../components/EmptyState.astro";
 import TopicList from "../../components/TopicList.astro";
-import type { TopicItem } from "../../components/types";
 import ListingLayout from "../../layouts/ListingLayout.astro";
 import { getJournalEntries, getStudioEntries } from "../../lib/collections";
-import { countTopics, topicLabel } from "../../lib/topics";
+import { topicSummaries } from "../../lib/topics";
 
 const [studio, journal] = await Promise.all([
   getStudioEntries(),
   getJournalEntries(),
 ]);
-const counts = countTopics([...studio, ...journal].map((entry) => entry.data));
-const topics: TopicItem[] = Object.entries(counts).map(([slug, count]) => ({
-  slug,
-  label: topicLabel(slug),
-  count,
-}));
+const topics = topicSummaries([...studio, ...journal]);
 ---
 
 <ListingLayout
