@@ -1,9 +1,9 @@
-import { siteTests } from "./tests/playwright";
+import { e2ePort, siteTests } from "./tests/playwright";
 
-const previewURL = new URL("http://127.0.0.1:4321");
+const port = e2ePort(0);
 
 export default siteTests(
   "tests/e2e",
-  previewURL,
-  `node_modules/.bin/astro preview --ignore-lock --host ${previewURL.hostname} --port ${previewURL.port}`,
+  port,
+  `node_modules/.bin/astro preview --ignore-lock --host 127.0.0.1 --port ${port}`,
 );
