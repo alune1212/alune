@@ -20,30 +20,24 @@ const shared = {
 };
 
 describe("content collection schemas", () => {
-  it("validates each strict studio discriminator and its links", () => {
+  it.each([
+    ["project", {}],
+    ["experiment", {}],
+    ["tool", { launch: "https://example.com/tool" }],
+    ["open-source", { source: "https://example.com/source" }],
+  ])("校验 %s 的共享字段和专用字段", (kind, links) => {
+    const input = { ...shared, kind, links, relatedJournal: undefined };
+    expect(studioSchema.parse(input).relatedJournal).toEqual([]);
     expect(
-      studioSchema.safeParse({
-        ...shared,
-        kind: "tool",
-        links: { launch: "https://example.com/tool" },
-      }).success,
-    ).toBe(true);
-
-    expect(
-      studioSchema.safeParse({
-        ...shared,
-        kind: "open-source",
-        links: { source: "https://github.com/example/tool" },
-      }).success,
-    ).toBe(true);
-
-    expect(
-      studioSchema.safeParse({
-        ...shared,
-        kind: "tool",
-        links: { source: "https://github.com/example/tool" },
-      }).success,
+      studioSchema.safeParse({ ...input, status: "invalid" }).success,
     ).toBe(false);
+    expect(
+      studioSchema.safeParse({ ...input, role: "开发", outcomes: ["首版"] })
+        .success,
+    ).toBe(kind === "project");
+    expect(studioSchema.safeParse({ ...input, links: {} }).success).toBe(
+      kind === "project" || kind === "experiment",
+    );
   });
 
   it("allows HTTPS and local HTTP links but rejects executable protocols", () => {

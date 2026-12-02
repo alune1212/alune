@@ -71,6 +71,45 @@ describe("content helpers", () => {
     ]);
   });
 
+  it("区分更新优先和发布优先，并用标题和 ID 排列同日期条目", () => {
+    const entries = [
+      entry("z", { title: "A", publishedAt: "invalid" }),
+      entry("m", { title: "B" }),
+      entry("edit", {
+        publishedAt: new Date("2026-01-01"),
+        updatedAt: "2026-03-01",
+      }),
+      entry("new", { publishedAt: "2026-02-01" }),
+      entry("fallback", { updatedAt: "2026-02-01" }),
+      entry("a", { title: "A", updatedAt: new Date(NaN) }),
+    ];
+
+    expect(sortByFeaturedAndDate(entries).map(({ id }) => id)).toEqual([
+      "edit",
+      "fallback",
+      "new",
+      "a",
+      "z",
+      "m",
+    ]);
+    expect(sortByPublishedDate(entries).map(({ id }) => id)).toEqual([
+      "fallback",
+      "new",
+      "edit",
+      "a",
+      "z",
+      "m",
+    ]);
+    expect(entries.map(({ id }) => id)).toEqual([
+      "z",
+      "m",
+      "edit",
+      "new",
+      "fallback",
+      "a",
+    ]);
+  });
+
   it("reports references missing from Astro entry IDs", () => {
     const source = [entry("project", { relatedJournal: ["missing"] })];
     const target = [entry("journal", {})];

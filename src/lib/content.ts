@@ -110,45 +110,12 @@ export const studioStatusSchema = z.enum([
   "archived",
 ]);
 
-const projectFields = {
-  kind: z.literal("project"),
-  status: studioStatusSchema,
-  links: generalLinksSchema,
-  role: nonEmptyString.optional(),
-  outcomes: z.array(nonEmptyString).optional(),
-  relatedJournal: referencesSchema,
-};
-
-const toolFields = {
-  kind: z.literal("tool"),
-  status: studioStatusSchema,
-  links: toolLinksSchema,
-  relatedJournal: referencesSchema,
-};
-
-const experimentFields = {
-  kind: z.literal("experiment"),
-  status: studioStatusSchema,
-  links: generalLinksSchema,
-  relatedJournal: referencesSchema,
-};
-
-const openSourceFields = {
-  kind: z.literal("open-source"),
-  status: studioStatusSchema,
-  links: openSourceLinksSchema,
-  relatedJournal: referencesSchema,
-};
-
-const studioProjectSchema = z
-  .object({ ...commonFields, ...projectFields })
-  .strict();
-const studioToolSchema = z.object({ ...commonFields, ...toolFields }).strict();
-const studioExperimentSchema = z
-  .object({ ...commonFields, ...experimentFields })
-  .strict();
-const studioOpenSourceSchema = z
-  .object({ ...commonFields, ...openSourceFields })
+const studioBaseSchema = z
+  .object({
+    ...commonFields,
+    status: studioStatusSchema,
+    relatedJournal: referencesSchema,
+  })
   .strict();
 
 function validateDates<T extends { publishedAt?: Date; updatedAt?: Date }>(
@@ -170,10 +137,24 @@ function validateDates<T extends { publishedAt?: Date; updatedAt?: Date }>(
 
 export const studioSchema = z
   .discriminatedUnion("kind", [
-    studioProjectSchema,
-    studioToolSchema,
-    studioExperimentSchema,
-    studioOpenSourceSchema,
+    studioBaseSchema.extend({
+      kind: z.literal("project"),
+      links: generalLinksSchema,
+      role: nonEmptyString.optional(),
+      outcomes: z.array(nonEmptyString).optional(),
+    }),
+    studioBaseSchema.extend({
+      kind: z.literal("tool"),
+      links: toolLinksSchema,
+    }),
+    studioBaseSchema.extend({
+      kind: z.literal("experiment"),
+      links: generalLinksSchema,
+    }),
+    studioBaseSchema.extend({
+      kind: z.literal("open-source"),
+      links: openSourceLinksSchema,
+    }),
   ])
   .superRefine(validateDates);
 
@@ -236,32 +217,34 @@ export function filterDrafts<T extends { data: { draft?: boolean } }>(
     : [...entries];
 }
 
-function entryDate(entry: {
-  data: { updatedAt?: Date | string; publishedAt?: Date | string };
-}): number {
-  const value = entry.data.updatedAt ?? entry.data.publishedAt;
+type DatedEntry = {
+  id: string;
+  data: {
+    title?: string;
+    updatedAt?: Date | string;
+    publishedAt?: Date | string;
+  };
+};
+
+function timestamp(value: Date | string | undefined): number {
   if (!value) return Number.NEGATIVE_INFINITY;
-  const timestamp = value instanceof Date ? value.getTime() : Date.parse(value);
-  return Number.isNaN(timestamp) ? Number.NEGATIVE_INFINITY : timestamp;
+  const time = value instanceof Date ? value.getTime() : Date.parse(value);
+  return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time;
 }
 
-/**
- * Sort featured entries first, then explicit order, then newest date. The
- * original array is never mutated and the ID is a deterministic final tie
- * breaker.
- */
+function compareTitleAndId(left: DatedEntry, right: DatedEntry): number {
+  return (
+    (left.data.title ?? "").localeCompare(right.data.title ?? "") ||
+    left.id.localeCompare(right.id)
+  );
+}
+
+/** 作品先看精选和编辑顺序，再按最近更新、标题和 ID 排序。 */
 export function sortByFeaturedAndDate<
-  T extends {
-    id: string;
-    data: {
-      featured?: boolean;
-      order?: number;
-      title?: string;
-      updatedAt?: Date | string;
-      publishedAt?: Date | string;
-    };
-  },
+  T extends DatedEntry & { data: { featured?: boolean; order?: number } },
 >(entries: readonly T[]): T[] {
+  const updatedTimestamp = ({ data }: T) =>
+    timestamp(data.updatedAt ?? data.publishedAt);
   return [...entries].sort((left, right) => {
     const featuredDifference =
       Number(Boolean(right.data.featured)) -
@@ -271,44 +254,24 @@ export function sortByFeaturedAndDate<
     const orderDifference = (left.data.order ?? 0) - (right.data.order ?? 0);
     if (orderDifference) return orderDifference;
 
-    const dateDifference = entryDate(right) - entryDate(left);
-    if (dateDifference) return dateDifference;
-
-    const titleDifference = (left.data.title ?? "").localeCompare(
-      right.data.title ?? "",
+    return (
+      updatedTimestamp(right) - updatedTimestamp(left) ||
+      compareTitleAndId(left, right)
     );
-    return titleDifference || left.id.localeCompare(right.id);
   });
 }
 
-/** Journal archives stay chronological even when an entry is featured. */
-export function sortByPublishedDate<
-  T extends {
-    id: string;
-    data: {
-      title?: string;
-      publishedAt?: Date | string;
-      updatedAt?: Date | string;
-    };
-  },
->(entries: readonly T[]): T[] {
-  const publishedTimestamp = (entry: T) => {
-    const value = entry.data.publishedAt ?? entry.data.updatedAt;
-    if (!value) return Number.NEGATIVE_INFINITY;
-    const timestamp =
-      value instanceof Date ? value.getTime() : Date.parse(value);
-    return Number.isNaN(timestamp) ? Number.NEGATIVE_INFINITY : timestamp;
-  };
-
-  return [...entries].sort((left, right) => {
-    const dateDifference = publishedTimestamp(right) - publishedTimestamp(left);
-    if (dateDifference) return dateDifference;
-
-    const titleDifference = (left.data.title ?? "").localeCompare(
-      right.data.title ?? "",
-    );
-    return titleDifference || left.id.localeCompare(right.id);
-  });
+/** 文章归档优先使用发布日期，不受精选和编辑顺序影响。 */
+export function sortByPublishedDate<T extends DatedEntry>(
+  entries: readonly T[],
+): T[] {
+  const publishedTimestamp = ({ data }: T) =>
+    timestamp(data.publishedAt ?? data.updatedAt);
+  return [...entries].sort(
+    (left, right) =>
+      publishedTimestamp(right) - publishedTimestamp(left) ||
+      compareTitleAndId(left, right),
+  );
 }
 
 function findMissingReferences<
