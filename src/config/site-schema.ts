@@ -54,6 +54,3 @@ export const siteConfigSchema = z
     ),
   })
   .strict();
-
-export type SiteConfig = z.infer<typeof siteConfigSchema>;
-export type SocialLink = SiteConfig["socials"][number];

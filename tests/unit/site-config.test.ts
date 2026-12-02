@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { site, siteConfigSchema } from "../../src/config/site";
+import { site } from "../../src/config/site";
+import { siteConfigSchema } from "../../src/config/site-schema";
 
 const validConfig = {
   ...site,
