@@ -1,87 +1,58 @@
-const STORAGE_KEY = "alune-theme";
-const root = document.documentElement;
-const media = window.matchMedia("(prefers-color-scheme: dark)");
+export const themeStorageKey = "alune-theme";
 
-type Theme = "light" | "dark";
-
-function readStoredTheme(): Theme | null {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === "dark" || stored === "light" ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
-function updateControls(theme: Theme): void {
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")
-    .forEach((button) => {
-      const nextThemeLabel = theme === "dark" ? "浅色" : "深色";
-      const nextLabel = `切换到${nextThemeLabel}主题`;
+export function bindThemeControls(): void {
+  const root = document.documentElement;
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  const buttons = document.querySelectorAll<HTMLButtonElement>(
+    "[data-theme-toggle]",
+  );
+  let preference = root.dataset.theme;
+  function applyTheme(): void {
+    const theme = preference ?? (media.matches ? "dark" : "light");
+    root.dataset.theme = theme;
+    const label = theme === "dark" ? "切换到浅色主题" : "切换到深色主题";
+    for (const button of buttons) {
       button.setAttribute("aria-pressed", String(theme === "dark"));
-      button.setAttribute("aria-label", nextLabel);
-      button.setAttribute("title", nextLabel);
-      const label = button.querySelector("[data-theme-toggle-label]");
-      if (label) label.textContent = nextLabel;
-    });
-}
-
-function setTheme(theme: Theme, persist = false): void {
-  root.dataset.theme = theme;
-  root.style.colorScheme = theme;
-  if (persist) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Storage can be unavailable in privacy-restricted contexts.
+      button.setAttribute("aria-label", label);
+      button.title = label;
     }
   }
-  updateControls(theme);
-}
 
-let manuallySelected = false;
-const initialTheme: Theme =
-  root.dataset.theme === "dark"
-    ? "dark"
-    : root.dataset.theme === "light"
-      ? "light"
-      : media.matches
-        ? "dark"
-        : "light";
-setTheme(initialTheme);
+  function restorePreference(source?: Storage | null): void {
+    try {
+      const storage = window.localStorage;
+      if (source !== undefined && source !== storage) return;
+      const saved = storage.getItem(themeStorageKey);
+      preference = saved === "dark" || saved === "light" ? saved : undefined;
+    } catch {
+      // 无法读取存储时，保留首帧或本页手动选定的偏好。
+    }
+    applyTheme();
+  }
 
-document
-  .querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")
-  .forEach((button) => {
+  // 加载交互脚本期间，其他标签页可能已经改写或清除偏好。
+  restorePreference();
+  for (const button of buttons) {
     button.addEventListener("click", () => {
-      manuallySelected = true;
-      const current = root.dataset.theme === "dark" ? "dark" : "light";
-      setTheme(current === "dark" ? "light" : "dark", true);
+      preference = root.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme();
+      try {
+        window.localStorage.setItem(themeStorageKey, preference);
+      } catch {
+        // 存储受限时，本页仍保留手动选择。
+      }
     });
+  }
+
+  if (typeof media.addEventListener === "function") {
+    media.addEventListener("change", applyTheme);
+  } else {
+    media.addListener(applyTheme);
+  }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === themeStorageKey || event.key === null) {
+      restorePreference(event.storageArea);
+    }
   });
-
-const followSystem = (event: MediaQueryListEvent | MediaQueryList): void => {
-  if (!manuallySelected && !readStoredTheme()) {
-    setTheme(event.matches ? "dark" : "light");
-  }
-};
-if (typeof media.addEventListener === "function") {
-  media.addEventListener("change", followSystem);
-} else {
-  const legacyMedia = media as unknown as {
-    addListener: (listener: (event: MediaQueryListEvent) => void) => void;
-  };
-  legacyMedia.addListener(followSystem);
 }
-
-window.addEventListener("storage", (event) => {
-  if (event.key !== STORAGE_KEY) return;
-  if (event.newValue === "dark" || event.newValue === "light") {
-    manuallySelected = true;
-    setTheme(event.newValue);
-  } else if (event.newValue === null) {
-    manuallySelected = false;
-    setTheme(media.matches ? "dark" : "light");
-  }
-});

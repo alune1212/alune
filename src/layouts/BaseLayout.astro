@@ -6,6 +6,7 @@ import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import { primaryNavigation, sectionLabels } from "../config/navigation";
 import { site } from "../config/site";
+import { themeStorageKey } from "../scripts/theme-controller";
 import "../styles/global.css";
 
 type Props = ComponentProps<typeof SEO> & {
@@ -39,25 +40,19 @@ const { bodyClass, ...metadata } = Astro.props;
       href={new URL("rss.xml", Astro.site)}
     />
     <SEO {...metadata} />
-    <script is:inline>
-      (() => {
-        try {
-          const saved = localStorage.getItem("alune-theme");
-          const theme =
-            saved === "light" || saved === "dark"
-              ? saved
-              : matchMedia("(prefers-color-scheme: dark)").matches
-                ? "dark"
-                : "light";
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.style.colorScheme = theme;
-        } catch {
-          // The CSS media query remains the no-storage fallback.
+    <script is:inline define:vars={{ themeStorageKey }}>
+      try {
+        const saved = localStorage.getItem(themeStorageKey);
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.dataset.theme = saved;
         }
-      })();
+      } catch {
+        // 没有持久偏好时，首帧由 CSS 跟随系统配色。
+      }
     </script>
     <script>
-      import "../scripts/theme-controller";
+      import { bindThemeControls } from "../scripts/theme-controller";
+      bindThemeControls();
     </script>
   </head>
   <body class:list={[bodyClass]}>

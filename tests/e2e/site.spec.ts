@@ -295,6 +295,44 @@ test.describe("site structure", () => {
     }
   });
 
+  test("交互脚本加载前按已保存偏好配色", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.addInitScript(() => localStorage.setItem("alune-theme", "dark"));
+    await page.route("**/*", (route) =>
+      route.request().resourceType() === "script"
+        ? route.abort()
+        : route.continue(),
+    );
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  });
+
+  test("交互脚本加载期间另一标签页的最新偏好生效", async ({
+    page,
+    context,
+  }) => {
+    const otherPage = await context.newPage();
+    await otherPage.emulateMedia({ colorScheme: "light" });
+    await otherPage.goto("/");
+    await page.emulateMedia({ colorScheme: "light" });
+    const controller = Promise.withResolvers<void>();
+    await page.route("**/*", async (route) => {
+      if (route.request().resourceType() === "script") await controller.promise;
+      await route.continue();
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    try {
+      await expect(page.locator("main")).toBeVisible();
+      await otherPage.getByRole("button", { name: "切换到深色主题" }).click();
+    } finally {
+      controller.resolve();
+    }
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(
+      page.getByRole("button", { name: "切换到浅色主题" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("system theme changes are followed until a manual theme choice persists", async ({
     page,
   }) => {
@@ -496,6 +534,13 @@ test.describe("site structure", () => {
     await expect(root).toHaveAttribute("data-theme", "dark");
     await page.emulateMedia({ colorScheme: "light" });
     await expect(root).toHaveAttribute("data-theme", "light");
+
+    await otherPage.evaluate(() => {
+      window.localStorage.setItem("alune-theme", "dark");
+    });
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await otherPage.evaluate(() => window.localStorage.clear());
+    await expect(root).toHaveAttribute("data-theme", "light");
     await otherPage.close();
   });
 
@@ -595,7 +640,9 @@ test.describe("without JavaScript", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 800 });
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
 
     await expect(
       page.locator("main").getByRole("heading", { level: 1 }),
