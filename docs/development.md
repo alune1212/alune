@@ -15,7 +15,7 @@ alune 是单包 Astro 静态站点。Astro 在构建期读取配置和仓库内�
 | 依赖与脚本        | `package.json`、`pnpm-lock.yaml`                                   |
 | pnpm 安装策略     | `pnpm-workspace.yaml`                                              |
 | 站点资料          | `src/config/site.config.json`                                      |
-| 主导航            | `src/config/site.ts`                                               |
+| 主导航            | `src/config/navigation.ts`                                         |
 | 内容集合与 schema | `src/content.config.ts`、`src/lib/content.ts`                      |
 | 页面与输出路由    | `src/pages/`、`astro.config.ts`                                    |
 | CI 行为           | `.github/workflows/ci.yml`                                         |

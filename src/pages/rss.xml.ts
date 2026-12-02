@@ -3,9 +3,9 @@ import type { APIContext } from "astro";
 import MarkdownIt from "markdown-it";
 import sanitizeHtml from "sanitize-html";
 
+import { sectionLabels } from "../config/navigation";
 import { site } from "../config/site";
 import { getJournalEntries } from "../lib/collections";
-import { sectionLabels } from "../config/site";
 import { entryPath } from "../lib/routes";
 
 const markdown = new MarkdownIt({

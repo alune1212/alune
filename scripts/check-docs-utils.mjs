@@ -58,3 +58,23 @@ export function markdownLinks(source) {
 
   return links;
 }
+
+export function navigationErrors(readme, navigation) {
+  if (navigation.length === 0) return ["主导航配置不能为空"];
+  const declaration = readme.match(
+    /^主导航(?:固定)?为[ \t]*(.+?)[。.]?[ \t]*$/mu,
+  );
+  const labels = navigation.map(({ label }) => label).join("、");
+  const documentedLabels = declaration?.[1]
+    .replaceAll("**", "")
+    .split("、")
+    .map((label) => label.trim())
+    .join("、");
+  const errors = [];
+  if (documentedLabels !== labels)
+    errors.push(`主导航声明应依次列出：${labels}`);
+  for (const { href } of navigation) {
+    if (!readme.includes(`\`${href}\``)) errors.push(`缺少主导航路径：${href}`);
+  }
+  return errors;
+}

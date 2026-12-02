@@ -2,7 +2,12 @@ import { access, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createLineNumberLookup, markdownLinks } from "./check-docs-utils.mjs";
+import { primaryNavigation } from "../src/config/navigation.ts";
+import {
+  createLineNumberLookup,
+  markdownLinks,
+  navigationErrors,
+} from "./check-docs-utils.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const errors = [];
@@ -210,44 +215,8 @@ if (!readme.includes("packageManager")) {
   );
 }
 
-const navigationSource = await readFile(
-  path.join(root, "src", "config", "site.ts"),
-  "utf8",
-);
-const navigationBlock = navigationSource.match(
-  /export const primaryNavigation\s*=\s*\[([\s\S]*?)\]\s*as const/u,
-);
-const navigationItems = navigationBlock
-  ? [
-      ...navigationBlock[1].matchAll(
-        /\{\s*label:\s*"([^"]+)",\s*href:\s*"([^"]+)"\s*\}/gu,
-      ),
-    ].map((match) => ({ label: match[1], href: match[2] }))
-  : [];
-
-if (navigationItems.length === 0) {
-  errors.push("src/config/site.ts: unable to read primaryNavigation");
-} else {
-  let labelCursor = 0;
-  for (const item of navigationItems) {
-    const labelIndex = readme.indexOf(item.label, labelCursor);
-    if (labelIndex === -1) {
-      addError(
-        readmePath,
-        1,
-        `primary navigation label is missing or out of order: ${item.label}`,
-      );
-    } else {
-      labelCursor = labelIndex + item.label.length;
-    }
-    if (!readme.includes(`\`${item.href}\``)) {
-      addError(
-        readmePath,
-        1,
-        `primary navigation path is missing: ${item.href}`,
-      );
-    }
-  }
+for (const message of navigationErrors(readme, primaryNavigation)) {
+  addError(readmePath, 1, message);
 }
 
 if (errors.length > 0) {
