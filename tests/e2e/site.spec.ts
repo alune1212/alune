@@ -531,6 +531,7 @@ test.describe("site structure", () => {
     const response = await page.goto("/404.html");
     expect(response?.status()).toBe(200);
     expect(new URL(page.url()).pathname).toBe("/404.html");
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
 
     await expect(page.locator("main")).toBeVisible();
     await expect(

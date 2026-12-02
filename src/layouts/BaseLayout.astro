@@ -1,33 +1,18 @@
 ---
+import type { ComponentProps } from "astro/types";
+
 import SEO from "../components/SEO.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import { primaryNavigation, sectionLabels } from "../config/navigation";
 import { site } from "../config/site";
-import type { StructuredData } from "../lib/structured-data";
 import "../styles/global.css";
 
-export interface Props {
-  title?: string;
-  description?: string;
-  canonical?: string | false;
-  image?: string;
-  type?: "website" | "article";
-  noindex?: boolean;
-  structuredData?: StructuredData | StructuredData[];
+type Props = ComponentProps<typeof SEO> & {
   bodyClass?: string;
-}
+};
 
-const {
-  title,
-  description,
-  canonical,
-  image,
-  type = "website",
-  noindex = false,
-  structuredData,
-  bodyClass,
-} = Astro.props;
+const { bodyClass, ...metadata } = Astro.props;
 ---
 
 <!doctype html>
@@ -53,15 +38,7 @@ const {
       title={`${site.name} ${sectionLabels.journal}`}
       href={new URL("rss.xml", Astro.site)}
     />
-    <SEO
-      title={title}
-      description={description}
-      canonical={canonical === undefined ? Astro.url.href : canonical}
-      image={image}
-      type={type}
-      noindex={noindex || site.placeholder}
-      structuredData={structuredData}
-    />
+    <SEO {...metadata} />
     <script is:inline>
       (() => {
         try {

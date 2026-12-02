@@ -1,5 +1,6 @@
 ---
 import { site } from "../config/site";
+import type { StructuredData } from "../lib/structured-data";
 
 export interface Props {
   title?: string;
@@ -8,13 +9,13 @@ export interface Props {
   image?: string;
   type?: "website" | "article";
   noindex?: boolean;
-  structuredData?: Record<string, unknown> | Record<string, unknown>[];
+  structuredData?: StructuredData | StructuredData[];
 }
 
 const {
   title = site.title,
   description = site.description,
-  canonical,
+  canonical = Astro.url.href,
   image = "/og-default.svg",
   type = "website",
   noindex = false,
@@ -22,9 +23,7 @@ const {
 } = Astro.props;
 
 const canonicalUrl =
-  canonical === false
-    ? undefined
-    : new URL(canonical ?? Astro.url.pathname, Astro.url).href;
+  canonical === false ? undefined : new URL(canonical, Astro.url).href;
 const imageUrl = new URL(image, canonicalUrl ?? Astro.url).href;
 const openGraphLocale = site.locale.replace("-", "_");
 const schemas = structuredData
@@ -40,7 +39,9 @@ const structuredJson = JSON.stringify(
 <title>{title}</title>
 <meta name="description" content={description} />
 {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
-{noindex && <meta name="robots" content="noindex, nofollow" />}
+{(site.placeholder || noindex) && (
+  <meta name="robots" content="noindex, nofollow" />
+)}
 
 <meta property="og:type" content={type} />
 <meta property="og:locale" content={openGraphLocale} />

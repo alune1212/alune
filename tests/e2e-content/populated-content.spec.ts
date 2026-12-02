@@ -32,7 +32,13 @@ test("populated build generates every public content route", async ({
       "href",
       `https://fixture.alune.dev${route}`,
     );
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
   }
+  await page.goto("/404.html");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    /noindex/,
+  );
 });
 
 test("studio and journal listings show exact results and working pagination", async ({
