@@ -1,7 +1,7 @@
 ---
 import ArrowLink from "./ArrowLink.astro";
 import TopicLink from "./TopicLink.astro";
-import type { EntryPreviewData } from "./types";
+import type { EntryPreviewData } from "../lib/view-models";
 import { formatDate } from "../lib/dates";
 import { kindLabel, statusLabel } from "../lib/labels";
 
@@ -38,9 +38,6 @@ const metadata = [
   kind ? kindLabel(kind) : undefined,
   status ? statusLabel(status) : undefined,
 ].filter((value): value is string => Boolean(value));
-const resolvedActionLabel =
-  actionLabel ??
-  (kind === "project" || kind === "tool" ? "查看作品" : "阅读文章");
 ---
 
 <article
@@ -73,6 +70,6 @@ const resolvedActionLabel =
         ))}
       </ul>
     )}
-    <ArrowLink href={href} label={resolvedActionLabel} />
+    <ArrowLink href={href} label={actionLabel} />
   </div>
 </article>

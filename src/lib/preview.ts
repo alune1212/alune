@@ -1,4 +1,4 @@
-import type { EntryPreviewData } from "../components/types";
+import type { EntryPreviewData } from "./view-models";
 
 const previewSummary = "仅供开发预览——请用你自己的已发布内容替换这个结构示例。";
 

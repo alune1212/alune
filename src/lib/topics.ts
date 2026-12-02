@@ -1,3 +1,11 @@
+export interface TopicItem {
+  slug: string;
+  label?: string;
+  count?: number;
+}
+
+export type TopicValue = string | TopicItem;
+
 interface TopicEntry {
   data: { topics: readonly string[] };
 }

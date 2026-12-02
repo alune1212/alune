@@ -1,7 +1,21 @@
 import type { CollectionEntry } from "astro:content";
 
-import type { EntryPreviewData } from "../components/types";
 import { entryPath } from "./routes";
+import type { TopicValue } from "./topics";
+
+export interface EntryPreviewData {
+  id: string;
+  title: string;
+  summary: string;
+  href: string;
+  kind?: string;
+  status?: string;
+  date?: Date | string | number;
+  topics?: readonly TopicValue[];
+  cover?: string;
+  coverAlt?: string;
+  actionLabel: string;
+}
 
 export function studioViewModel(
   entry: CollectionEntry<"studio">,
