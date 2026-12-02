@@ -38,3 +38,13 @@ export function paginate<T>(
 export function pageHref(section: "studio" | "journal", page: number): string {
   return page <= 1 ? `/${section}/` : `/${section}/page/${page}/`;
 }
+
+export function archivePagePaths<T>(items: readonly T[]) {
+  const paths = [];
+  let page = paginate(items, 1);
+  while (page.nextPage !== undefined) {
+    page = paginate(items, page.nextPage);
+    paths.push({ params: { page: String(page.currentPage) }, props: { page } });
+  }
+  return paths;
+}
