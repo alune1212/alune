@@ -7,9 +7,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { getSingletonPage } from "../lib/collections";
 import { formatDate, toIsoDate } from "../lib/dates";
 
-const page = await getSingletonPage("now", {
-  production: import.meta.env.PROD,
-});
+const page = await getSingletonPage("now");
 const rendered = page ? await render(page) : undefined;
 const PageContent = rendered?.Content;
 const title = page?.data.title ?? "近况";

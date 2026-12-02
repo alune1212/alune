@@ -10,7 +10,7 @@ import { paginate } from "../../lib/pagination";
 import { journalPreviewEntries } from "../../lib/preview";
 import { journalViewModel } from "../../lib/view-models";
 
-const entries = await getJournalEntries({ production: import.meta.env.PROD });
+const entries = await getJournalEntries();
 const page = paginate(entries, 1);
 const items = page.items.map(journalViewModel);
 const displayItems =

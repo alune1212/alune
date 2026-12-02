@@ -90,6 +90,7 @@ try {
   }
 
   run(process.execPath, [path.join(root, "scripts/check-release.mjs")]);
+  run(process.execPath, [path.join(root, "tests/dev-feed.ts")]);
   run(path.join(root, "node_modules/.bin/astro"), [
     "build",
     "--root",

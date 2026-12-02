@@ -8,9 +8,7 @@ import { getSingletonPage } from "../lib/collections";
 import { formatDate, toIsoDate } from "../lib/dates";
 import { personStructuredData } from "../lib/structured-data";
 
-const page = await getSingletonPage("about", {
-  production: import.meta.env.PROD,
-});
+const page = await getSingletonPage("about");
 const rendered = page ? await render(page) : undefined;
 const PageContent = rendered?.Content;
 const title = page?.data.title ?? "关于";

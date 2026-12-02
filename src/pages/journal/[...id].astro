@@ -7,7 +7,7 @@ import { entryPath } from "../../lib/routes";
 import { journalStructuredData } from "../../lib/structured-data";
 
 export async function getStaticPaths() {
-  const entries = await getJournalEntries({ production: import.meta.env.PROD });
+  const entries = await getJournalEntries();
   return entries.map((entry) => ({
     params: { id: entry.id },
     props: { entry },
@@ -20,7 +20,7 @@ interface Props {
 
 const { entry } = Astro.props as Props;
 const { Content } = await render(entry);
-const studios = await getStudioEntries({ production: import.meta.env.PROD });
+const studios = await getStudioEntries();
 const relatedIds = new Set(entry.data.relatedStudio);
 const relatedStudio = studios.filter((studio) => relatedIds.has(studio.id));
 ---

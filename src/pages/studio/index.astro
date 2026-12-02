@@ -10,7 +10,7 @@ import { paginate } from "../../lib/pagination";
 import { studioPreviewEntries } from "../../lib/preview";
 import { studioViewModel } from "../../lib/view-models";
 
-const entries = await getStudioEntries({ production: import.meta.env.PROD });
+const entries = await getStudioEntries();
 const page = paginate(entries, 1);
 const items = page.items.map(studioViewModel);
 const displayItems =

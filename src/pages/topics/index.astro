@@ -6,10 +6,9 @@ import ListingLayout from "../../layouts/ListingLayout.astro";
 import { getJournalEntries, getStudioEntries } from "../../lib/collections";
 import { countTopics, topicLabel } from "../../lib/topics";
 
-const production = import.meta.env.PROD;
 const [studio, journal] = await Promise.all([
-  getStudioEntries({ production }),
-  getJournalEntries({ production }),
+  getStudioEntries(),
+  getJournalEntries(),
 ]);
 const counts = countTopics([...studio, ...journal].map((entry) => entry.data));
 const topics: TopicItem[] = Object.entries(counts).map(([slug, count]) => ({

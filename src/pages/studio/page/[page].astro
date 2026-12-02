@@ -7,7 +7,7 @@ import { archivePagePaths } from "../../../lib/pagination";
 import { studioViewModel } from "../../../lib/view-models";
 
 export async function getStaticPaths() {
-  const entries = await getStudioEntries({ production: import.meta.env.PROD });
+  const entries = await getStudioEntries();
   return archivePagePaths(entries);
 }
 

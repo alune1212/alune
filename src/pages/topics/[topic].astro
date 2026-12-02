@@ -7,8 +7,8 @@ import { journalViewModel, studioViewModel } from "../../lib/view-models";
 
 export async function getStaticPaths() {
   const [studio, journal] = await Promise.all([
-    getStudioEntries({ production: import.meta.env.PROD }),
-    getJournalEntries({ production: import.meta.env.PROD }),
+    getStudioEntries(),
+    getJournalEntries(),
   ]);
   const topics = deriveUsedTopics(
     [...studio, ...journal].map((entry) => entry.data),
@@ -21,8 +21,8 @@ export async function getStaticPaths() {
 
 const topic = Astro.params.topic ?? "";
 const [studio, journal] = await Promise.all([
-  getStudioEntries({ production: import.meta.env.PROD }),
-  getJournalEntries({ production: import.meta.env.PROD }),
+  getStudioEntries(),
+  getJournalEntries(),
 ]);
 const studioItems = studio
   .filter((entry) => entry.data.topics.includes(topic))

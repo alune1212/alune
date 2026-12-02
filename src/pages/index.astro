@@ -11,9 +11,8 @@ import { journalPreviewEntries, studioPreviewEntries } from "../lib/preview";
 import { personStructuredData } from "../lib/structured-data";
 import { journalViewModel, studioViewModel } from "../lib/view-models";
 
-const production = import.meta.env.PROD;
-const studioEntries = await getStudioEntries({ production });
-const journalEntries = await getJournalEntries({ production });
+const studioEntries = await getStudioEntries();
+const journalEntries = await getJournalEntries();
 
 const featuredStudio = studioEntries.filter((entry) => entry.data.featured);
 const homeStudio = (featuredStudio.length > 0 ? featuredStudio : studioEntries)

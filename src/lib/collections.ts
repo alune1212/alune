@@ -11,6 +11,8 @@ const studioFiles = import.meta.glob("../content/studio/**/*.{md,mdx}");
 const journalFiles = import.meta.glob("../content/journal/**/*.{md,mdx}");
 const pageFiles = import.meta.glob("../content/pages/**/*.{md,mdx}");
 
+const buildVisibility = { production: import.meta.env.PROD };
+
 type ContentGraph = {
   studio: CollectionEntry<"studio">[];
   journal: CollectionEntry<"journal">[];
@@ -41,28 +43,24 @@ async function getContentGraph(): Promise<ContentGraph> {
   return contentGraphPromise;
 }
 
-export async function getStudioEntries(options: { production?: boolean } = {}) {
+export async function getStudioEntries() {
   if (Object.keys(studioFiles).length === 0) return [];
   const { studio } = await getContentGraph();
-  return sortByFeaturedAndDate(filterDrafts(studio, options));
+  return sortByFeaturedAndDate(filterDrafts(studio, buildVisibility));
 }
 
-export async function getJournalEntries(
-  options: { production?: boolean } = {},
-) {
+export async function getJournalEntries(options = buildVisibility) {
   if (Object.keys(journalFiles).length === 0) return [];
   const { journal } = await getContentGraph();
   return sortByPublishedDate(filterDrafts(journal, options));
 }
 
-export async function getSingletonPage(
-  kind: "about" | "now",
-  options: { production?: boolean } = {},
-) {
+export async function getSingletonPage(kind: "about" | "now") {
   if (Object.keys(pageFiles).length === 0) return undefined;
-  const pages = filterDrafts(await getCollection("pages"), options).filter(
-    (entry) => entry.data.kind === kind,
-  );
+  const pages = filterDrafts(
+    await getCollection("pages"),
+    buildVisibility,
+  ).filter((entry) => entry.data.kind === kind);
 
   if (pages.length > 1) {
     throw new Error(
