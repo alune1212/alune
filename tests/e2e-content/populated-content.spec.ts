@@ -1,5 +1,9 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+
+import {
+  expectAccessibleRoutes,
+  expectPageFitsViewport,
+} from "../accessibility";
 
 const pageRoutes = [
   "/",
@@ -164,11 +168,7 @@ test("studio and journal listings show exact results and working pagination", as
         (top, index) => index === 0 || firstPageTops[index - 1]! < top,
       ),
     ).toBe(true);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectPageFitsViewport(page);
 
     await pagination.getByRole("link", { name: "下一页" }).click();
     await expect(page).toHaveURL(new RegExp(`${nextRoute}$`));
@@ -190,11 +190,7 @@ test("studio and journal listings show exact results and working pagination", as
         (top, index) => index === 0 || secondPageTops[index - 1]! < top,
       ),
     ).toBe(true);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectPageFitsViewport(page);
 
     await pagination.getByRole("link", { name: "上一页" }).click();
     await expect(page).toHaveURL(new RegExp(`${homeRoute}$`));
@@ -291,11 +287,7 @@ test("authored about content and now fallback keep their metadata and mobile rea
         return { bodyBottom: body.bottom, asideTop: aside.top };
       });
     expect(readingOrder.bodyBottom).toBeLessThanOrEqual(readingOrder.asideTop);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectPageFitsViewport(page);
   };
 
   await page.goto("/about/");
@@ -423,35 +415,12 @@ test("draft content is absent from lists, topics, feed, and generated routes", a
 test("populated content routes have no axe violations or horizontal overflow in either theme", async ({
   page,
 }) => {
-  for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-
-    for (const route of [
-      "/studio/nested/anchor/",
-      "/studio/long-title/",
-      "/journal/notes/anchor/",
-      "/topics/shared-topic/",
-    ]) {
-      await page.goto(route);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-
-      const results = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa"])
-        .analyze();
-      expect(
-        results.violations,
-        `${route} (${theme}): ${results.violations
-          .map(({ id }) => id)
-          .join(", ")}`,
-      ).toEqual([]);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-        `${route} (${theme}) should not overflow horizontally`,
-      ).toBe(true);
-    }
-  }
+  await expectAccessibleRoutes(page, [
+    "/studio/nested/anchor/",
+    "/studio/long-title/",
+    "/journal/notes/anchor/",
+    "/topics/shared-topic/",
+  ]);
 });
 
 test("narrow screens keep long Chinese titles, code, and tables within the page", async ({
@@ -479,11 +448,7 @@ test("narrow screens keep long Chinese titles, code, and tables within the page"
     expect(titleOverflow.scrollWidth).toBeLessThanOrEqual(
       titleOverflow.clientWidth,
     );
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectPageFitsViewport(page);
 
     await page.goto("/journal/notes/anchor/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
@@ -515,10 +480,6 @@ test("narrow screens keep long Chinese titles, code, and tables within the page"
     await expect
       .poll(() => table.evaluate((element) => element.scrollLeft))
       .toBeGreaterThan(0);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
+    await expectPageFitsViewport(page);
   }
 });

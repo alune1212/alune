@@ -1,5 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+
+import { expectAccessiblePage } from "../accessibility";
 
 const coreRoutes = [
   "/",
@@ -543,21 +544,7 @@ test.describe("site structure", () => {
       "href",
       "/",
     );
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
-
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa"])
-      .analyze();
-    expect(
-      results.violations,
-      `404.html has axe violations: ${results.violations
-        .map(({ id, help }) => `${id} (${help})`)
-        .join(", ")}`,
-    ).toEqual([]);
+    await expectAccessiblePage(page);
   });
 });
 
