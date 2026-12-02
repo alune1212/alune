@@ -19,6 +19,11 @@ describe("site config schema", () => {
     ["unknown field", { ...validConfig, extra: true }],
     ["blank text", { ...validConfig, title: "   " }],
     ["HTTP origin", { ...validConfig, siteUrl: "http://alune.dev" }],
+    ["无法解析的站点地址", { ...validConfig, siteUrl: "invalid" }],
+    [
+      "无法解析的社交地址",
+      { ...validConfig, socials: [{ label: "Test", href: "invalid" }] },
+    ],
     [
       "origin with a path",
       { ...validConfig, siteUrl: "https://alune.dev/blog" },

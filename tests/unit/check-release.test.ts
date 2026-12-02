@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -111,6 +118,54 @@ describe("check-release", () => {
       expect(result.output).toContain(
         "Release metadata and minimum content checks passed.",
       );
+    });
+  });
+
+  it("汇总非法配置字段与内容错误", async () => {
+    await withFixture(
+      {
+        config: { siteUrl: "invalid", author: { name: 42, email: [] } },
+        omitCollection: "journal",
+      },
+      (root) => {
+        const result = runRelease(root);
+        expect(result.status).toBe(1);
+        expect(result.output).toContain("Fix invalid fields");
+        expect(result.output).toContain("siteUrl");
+        expect(result.output).toContain("placeholder author name");
+        expect(result.output).toContain("placeholder contact email");
+        expect(result.output).toContain("non-draft journal");
+      },
+    );
+  });
+
+  it("按文件类型识别带 Markdown 后缀的目录", async () => {
+    await withFixture(
+      { files: { "src/content/pages/notes.md/about.mdx": fixedPage() } },
+      (root) => {
+        expect(runRelease(root).status).toBe(0);
+      },
+    );
+  });
+
+  it("报告无法遍历的集合目录", async () => {
+    await withFixture({ files: { "src/content/pages": "" } }, (root) => {
+      const result = runRelease(root);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain("src/content/pages");
+    });
+  });
+
+  it("汇总失效文件链接和其他条目的错误", async () => {
+    await withFixture({ omitCollection: "journal" }, async (root) => {
+      await symlink(
+        "missing.md",
+        path.join(root, "src/content/studio/broken.md"),
+      );
+      const result = runRelease(root);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain("src/content/studio/broken.md（ENOENT）");
+      expect(result.output).toContain("non-draft journal");
     });
   });
 

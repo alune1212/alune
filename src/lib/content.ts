@@ -19,7 +19,7 @@ export const stableIdSchema = z
   );
 
 const nonEmptyString = z.string().trim().min(1);
-const safeExternalUrlSchema = z.url().refine(
+const safeExternalUrlSchema = z.url({ abort: true }).refine(
   (value) => {
     const url = new URL(value);
     if (url.protocol === "https:") return true;

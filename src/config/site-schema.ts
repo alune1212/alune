@@ -1,7 +1,7 @@
 import { z } from "astro/zod";
 
 const nonEmptyText = z.string().trim().min(1);
-const httpsOrigin = z.url().refine((value) => {
+const httpsOrigin = z.url({ abort: true }).refine((value) => {
   const url = new URL(value);
   return (
     url.protocol === "https:" &&
@@ -45,7 +45,7 @@ export const siteConfigSchema = z
         .object({
           label: nonEmptyText,
           href: z
-            .url()
+            .url({ abort: true })
             .refine((value) => new URL(value).protocol === "https:", {
               message: "social links must use HTTPS",
             }),

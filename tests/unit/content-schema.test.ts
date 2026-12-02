@@ -62,6 +62,7 @@ describe("content collection schemas", () => {
     }
 
     for (const launch of [
+      "invalid",
       "javascript:alert(1)",
       "data:text/html,<script>alert(1)</script>",
       "ftp://example.com/tool",

@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { domainToASCII, URL } from "node:url";
 
@@ -15,11 +15,6 @@ const root = process.cwd();
 const configPath = path.join(root, "src/config/site.config.json");
 const errors = [];
 
-const config = JSON.parse(await readFile(configPath, "utf8"));
-const parsedConfig = siteConfigSchema.safeParse(config);
-if (!parsedConfig.success) {
-  errors.push("Fix invalid fields in src/config/site.config.json.");
-}
 const reservedHosts = new Set([
   "example.com",
   "example.org",
@@ -44,53 +39,6 @@ function isReservedHost(value) {
     reservedHosts.has(hostname) ||
     reservedHostSuffixes.some((suffix) => hostname.endsWith(suffix))
   );
-}
-
-function isProductionSiteUrl(value) {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash &&
-      !isReservedHost(url.hostname)
-    );
-  } catch {
-    return false;
-  }
-}
-
-function isProductionEmail(value) {
-  if (typeof value !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-    return false;
-  }
-  const domain = value.split("@").at(-1)?.toLowerCase();
-  return Boolean(domain && !isReservedHost(domain));
-}
-
-if (config.placeholder !== false) {
-  errors.push("Set `placeholder` to false in src/config/site.config.json.");
-}
-
-if (!isProductionSiteUrl(config.siteUrl)) {
-  errors.push(
-    "Replace `siteUrl` with a valid HTTPS production origin (no placeholder, query, or fragment).",
-  );
-}
-
-if (
-  !config.author?.name ||
-  /^(your\b|todo\b|tbd\b|placeholder\b|你的名字)/i.test(
-    config.author.name.trim(),
-  )
-) {
-  errors.push("Replace the placeholder author name.");
-}
-
-if (!isProductionEmail(config.author?.email)) {
-  errors.push("Replace the placeholder contact email with a valid address.");
 }
 
 const placeholderMarkers = [
@@ -118,7 +66,6 @@ const scaffoldCopy = {
 };
 
 function checkConfigCopy(field, value) {
-  if (typeof value !== "string") return;
   const placeholder = [...placeholderMarkers, ...placeholderValues].find(
     ({ pattern }) => pattern.test(value),
   );
@@ -130,22 +77,63 @@ function checkConfigCopy(field, value) {
   }
 }
 
-for (const [field, value] of [
-  ["name", config.name],
-  ["title", config.title],
-  ["description", config.description],
-  ["hero.eyebrow", config.hero?.eyebrow],
-  ["hero.title", config.hero?.title],
-  ["hero.summary", config.hero?.summary],
-  // This summary appears on the home page even when a now page overrides /now/.
-  ["now.summary", config.now?.summary],
-]) {
-  checkConfigCopy(field, value);
-}
-if (Array.isArray(config.socials)) {
+const metadataHints = {
+  placeholder: "Set `placeholder` to false in src/config/site.config.json.",
+  siteUrl:
+    "Replace `siteUrl` with a valid HTTPS production origin (no placeholder, query, or fragment).",
+  "author.name": "Replace the placeholder author name.",
+  "author.email": "Replace the placeholder contact email with a valid address.",
+};
+
+async function checkSiteConfig(hasAboutPage) {
+  let raw;
+  try {
+    raw = JSON.parse(await readFile(configPath, "utf8"));
+  } catch (error) {
+    errors.push(
+      `无法读取 src/config/site.config.json（${error.code ?? "JSON 格式错误"}）。`,
+    );
+    return;
+  }
+
+  const parsed = siteConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    errors.push("Fix invalid fields in src/config/site.config.json.");
+    const fields = new Set(
+      parsed.error.issues.map(({ path }) => path.join(".")),
+    );
+    for (const [key, hint] of Object.entries(metadataHints)) {
+      if (fields.has(key) || fields.has(key.split(".")[0])) errors.push(hint);
+    }
+    return;
+  }
+
+  const config = parsed.data;
+  if (config.placeholder) errors.push(metadataHints.placeholder);
+  if (isReservedHost(new URL(config.siteUrl).hostname))
+    errors.push(metadataHints.siteUrl);
+  if (
+    /^(your\b|todo\b|tbd\b|placeholder\b|你的名字)/i.test(config.author.name)
+  ) {
+    errors.push(metadataHints["author.name"]);
+  }
+  if (isReservedHost(config.author.email.split("@")[1])) {
+    errors.push(metadataHints["author.email"]);
+  }
+
+  for (const field of ["name", "title", "description"])
+    checkConfigCopy(field, config[field]);
+  for (const [field, value] of Object.entries(config.hero))
+    checkConfigCopy(`hero.${field}`, value);
+  // 首页始终使用近况摘要，关于页只在没有公开正文时使用回退文案。
+  checkConfigCopy("now.summary", config.now.summary);
+  if (!hasAboutPage) {
+    checkConfigCopy("about.lead", config.about.lead);
+    checkConfigCopy("about.body", config.about.body);
+  }
   config.socials.forEach((social, index) => {
-    checkConfigCopy(`socials[${index}].label`, social?.label);
-    checkConfigCopy(`socials[${index}].href`, social?.href);
+    checkConfigCopy(`socials[${index}].label`, social.label);
+    checkConfigCopy(`socials[${index}].href`, social.href);
   });
 }
 
@@ -170,20 +158,32 @@ async function publishedEntries(collection) {
 
   try {
     files = await readdir(directory, { recursive: true });
-  } catch {
+  } catch (error) {
+    if (error.code !== "ENOENT" || error.path !== directory) {
+      errors.push(`无法读取 src/content/${collection}（${error.code}）。`);
+    }
     return [];
   }
 
   const candidates = files.filter(
     (file) =>
-      typeof file === "string" &&
       !file.split(path.sep).some((segment) => segment.startsWith(".")) &&
       /\.(md|mdx)$/.test(file),
   );
 
   const published = [];
   for (const file of candidates) {
-    const source = await readFile(path.join(directory, file), "utf8");
+    const filename = path.join(directory, file);
+    let source;
+    try {
+      if (!(await stat(filename)).isFile()) continue;
+      source = await readFile(filename, "utf8");
+    } catch (error) {
+      errors.push(
+        `无法读取 src/content/${collection}/${file}（${error.code}）。`,
+      );
+      continue;
+    }
     let frontmatterData;
     let body;
     try {
@@ -234,10 +234,7 @@ for (const kind of ["about", "now"]) {
     errors.push(`Keep at most one non-draft ${kind} page.`);
   }
 }
-if (!pages.some(({ data }) => data.kind === "about")) {
-  checkConfigCopy("about.lead", config.about?.lead);
-  checkConfigCopy("about.body", config.about?.body);
-}
+await checkSiteConfig(pages.some(({ data }) => data.kind === "about"));
 
 if (errors.length > 0) {
   console.error("Release readiness check failed:\n");
