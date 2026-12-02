@@ -12,6 +12,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, URL } from "node:url";
 
+const port = process.argv[2];
+if (!port) throw new Error("缺少预览端口，请通过 pnpm e2e:content 启动。");
+
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const fixture = path.join(root, "tests/fixtures/populated-content");
 const tempRoot = await realpath(
@@ -104,7 +107,7 @@ try {
       "--host",
       "127.0.0.1",
       "--port",
-      "4322",
+      port,
     ],
     {
       cwd: tempRoot,
