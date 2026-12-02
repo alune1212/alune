@@ -23,19 +23,51 @@ alune 是单包 Astro 静态站点。Astro 在构建期读取配置和仓库内�
 
 `pnpm-workspace.yaml` 没有声明子包；它只承载 pnpm 的依赖构建许可、版本覆盖和发布年龄例外。项目仍然是单包，而不是 monorepo。
 
-## 内容与页面数据流
+## 模块、依赖与状态归属
 
-```text
-src/content/**/*.md(x)
-        ↓
-Astro glob loader + strict schema
-        ↓
-草稿过滤、排序、主题与关联校验
-        ↓
-layouts + components + pages
-        ↓
-dist/ 静态输出
+实线表示构建或测试中的调用，虚线表示框架发现或文件输入。每行箭头从调用方指向它依赖的模块。
+
+```mermaid
+flowchart TD
+    routes["src/pages · HTML、RSS、robots"] --> queries["lib/collections · 查询与关联"]
+    queries --> domain["lib/content · schema、可见性、排序"]
+    queries --> store["Astro Content Collections"]
+    store -.-> definitions["content.config · loader 与 schema"]
+    definitions --> domain
+    definitions -.-> files["src/content · Markdown / MDX"]
+    routes --> models["lib · 路径、分页、主题、视图模型、结构化数据"]
+    routes --> layouts["layouts · 页面骨架"]
+    layouts --> ui["components · 标记与交互控件"]
+    routes --> ui
+    ui --> models
+    routes --> config["config · 校验后的站点资料与导航"]
+    layouts --> config
+    ui --> config
+    models --> config
+    layouts --> theme["scripts/theme-controller · 浏览器偏好"]
+    layouts --> css["styles/global.css · 主题与响应式样式"]
+    build["astro.config · 静态构建与 Markdown 插件"] --> config
+    build --> tables["lib/accessible-tables · 表格键盘访问"]
+    release["scripts/check-release · 发布专属条件"] --> domain
+    release --> schema["config/site-schema · 站点字段"]
+    config --> schema
 ```
+
+| 修改点               | 所有者与接口                                                                                                                                                                      | 调用方和验证位置                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 站点资料、环境与导航 | JSON 存可编辑资料，`config/site` 输出校验后的值。导航配置维护站点分区名称和主导航顺序。Astro 构建环境决定页面草稿策略，RSS 显式请求公开条目                                       | 页面、布局、订阅和文档检查；配置单测与两套浏览器测试                                |
+| 内容与读取状态       | Astro loader 拥有原始条目和 entry ID。`lib/content` 定义严格字段、关联目标、可见性与排序规则。`lib/collections` 提供作品、文章、固定页三种查询，并在完整内容图上检查跨集合引用    | 普通页面、静态路径和 RSS 共用集合入口；schema、查询和 fixture 测试                  |
+| 主题、分页和公开链接 | `lib/topics` 从可见条目推导分组及计数，`lib/pagination` 切分有序集合并给出相邻页，`lib/routes` 生成详情与主题链接。磁盘上的 Astro 页面定义可访问的路由                            | 索引、详情、关联、导航；边界单测及内容 E2E                                          |
+| 展示与元数据         | `lib/view-models` 拥有条目预览形状，`lib/preview` 提供开发示例。页面决定文案与内容编排，布局组合页面，组件输出语义标记。`lib/structured-data` 生成 JSON-LD，SEO 组件负责写入 head | 复用同一模型展示首页与索引；检查 HTML、无脚本阅读、结构化数据与 RSS                 |
+| 主题状态             | 系统配色由 CSS 媒体查询提供，显式偏好保存在浏览器本地。基础布局在首帧恢复偏好，控制器负责按钮、系统变化、跨标签同步和存储不可用时的本页选择                                       | 主题用例覆盖首次绘制、手动选择及存储失效；视觉取值见[设计方向](design-direction.md) |
+| 失败与诊断           | 配置和内容错误在校验或构建期报告。文档和发布脚本聚合可修复的输入错误，以进程退出码供 CI 和维护者判断。预览环境由测试进程创建并清理                                                | CLI 回归测试、CI 日志与 Playwright 失败工件；重试策略只用于浏览器测试               |
+| 构建与交付           | Astro 生成静态文件；Markdown 的表格插件在构建期补键盘访问。隔离测试用临时内容构建第二个完整站点，Nginx 本机镜像只读取构建产物                                                     | 工程质量门、无障碍与宽表测试、Dockerfile 的版本断言                                 |
+
+**并行修改边界。** 修改条目字段从 schema 和模板开始，修改路由从页面和路径函数开始，修改浏览器状态从控制器开始。底层模块只依赖自己的数据契约及受控配置。页面可用 Astro 的 `render` 渲染正文，集合查询统一经过 `lib/collections`。本地数据按构建读取。身份认证、权限、远程 API、服务端会话、重试队列和线上观测均无运行时所有者。相关产品决策见[路线图](roadmap.md)。
+
+ESLint 检查源码中的集合读取与原始站点配置导入。架构单测按当前 tsconfig 解析 `src/lib` 和 `src/config` 的本地 TypeScript 依赖，包含类型引用，并拒绝向上层依赖与循环。Astro 模板、文件路由和内容发现同时通过静态构建与浏览器用例验证。
+
+## 内容与页面数据流
 
 `src/content/_templates/` 仅用于复制，不会被 loader 发布。作品（`studio`）、文章（`journal`）和固定页面的相对文件路径会生成 entry ID；例如 `journal/notes/hello.md` 的 ID 是 `notes/hello`，详情地址是 `/journal/notes/hello/`。生产构建排除 `draft: true` 的条目，开发环境保留草稿预览。
 
@@ -65,7 +97,9 @@ pnpm dev
 | `pnpm check`         | 依次运行文档、lint、格式、类型、单元测试和构建    |
 | `pnpm check:release` | 先检查正式发布资料和最低内容，再运行 `pnpm check` |
 
-首次执行 E2E 前运行 `pnpm exec playwright install chromium`。CI 使用锁文件安装依赖，运行一次 `pnpm check` 并复用其 `dist`，再安装 Chromium、执行 `pnpm e2e:ci`；隔离内容套件单独构建临时站点。正式仓库仍不把 `check:release` 作为普通 CI 门禁，CI 只验证，不部署。
+首次执行 E2E 前运行 `pnpm exec playwright install chromium`。CI 使用锁文件安装依赖，运行一次 `pnpm check` 并复用其 `dist`，再安装 Chromium、执行 `pnpm e2e:ci`；隔离内容套件先在临时站点验证开发草稿可读且 RSS 只返回公开文章，再构建同一份内容的生产版本。正式仓库仍不把 `check:release` 作为普通 CI 门禁，CI 只验证，不部署。
+
+不同 worktree 并行验收时，可为每个 worktree 选择一对空闲的相邻端口。例如运行 `ALUNE_E2E_PORT=50421 pnpm e2e`，基础站使用起始端口，完整内容站使用下一个端口。两个服务均绑定本机回环地址，端口被占用会使该次验收失败。
 
 ## 本机容器预览
 

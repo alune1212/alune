@@ -74,6 +74,7 @@ pnpm exec playwright install chromium
 ## 文档
 
 - [开发与维护](docs/development.md)：技术边界、数据流、质量门和发布检查。
+- [架构治理记录](docs/architecture-governance.md)：治理基线、批次决策与待确认事项。
 - [内容指南](docs/content-guide.md)：内容集合、entry ID、frontmatter 和模板约定。
 - [设计方向](docs/design-direction.md)：视觉、排版、响应式与无障碍原则。
 - [路线图](docs/roadmap.md)：当前状态、下一阶段和扩展决策门。

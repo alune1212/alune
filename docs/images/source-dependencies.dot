@@ -1,0 +1,211 @@
+// 有向边从导入文件指向依赖文件，包含类型导入、重导出与 Astro 内嵌脚本。
+digraph source_dependencies {
+  graph [rankdir=LR, compound=true, nodesep=0.25, ranksep=0.75];
+  node [shape=box, fontsize=10];
+  edge [arrowsize=0.55];
+
+  subgraph "cluster_src" {
+    label="src";
+    "src/content.config.ts";
+    "src/env.d.ts";
+  }
+
+  subgraph "cluster_src/components" {
+    label="src/components";
+    "src/components/ArrowLink.astro";
+    "src/components/EmptyState.astro";
+    "src/components/EntryList.astro";
+    "src/components/EntryPreview.astro";
+    "src/components/Pagination.astro";
+    "src/components/SEO.astro";
+    "src/components/SectionHeading.astro";
+    "src/components/SiteFooter.astro";
+    "src/components/SiteHeader.astro";
+    "src/components/ThemeToggle.astro";
+    "src/components/TopicLink.astro";
+    "src/components/TopicList.astro";
+  }
+
+  subgraph "cluster_src/config" {
+    label="src/config";
+    "src/config/navigation.ts";
+    "src/config/site-schema.ts";
+    "src/config/site.config.json";
+    "src/config/site.ts";
+  }
+
+  subgraph "cluster_src/layouts" {
+    label="src/layouts";
+    "src/layouts/BaseLayout.astro";
+    "src/layouts/ContentLayout.astro";
+    "src/layouts/ListingLayout.astro";
+  }
+
+  subgraph "cluster_src/lib" {
+    label="src/lib";
+    "src/lib/accessible-tables.ts";
+    "src/lib/collections.ts";
+    "src/lib/content.ts";
+    "src/lib/dates.ts";
+    "src/lib/labels.ts";
+    "src/lib/pagination.ts";
+    "src/lib/preview.ts";
+    "src/lib/routes.ts";
+    "src/lib/structured-data.ts";
+    "src/lib/topics.ts";
+    "src/lib/view-models.ts";
+  }
+
+  subgraph "cluster_src/pages" {
+    label="src/pages";
+    "src/pages/404.astro";
+    "src/pages/about.astro";
+    "src/pages/index.astro";
+    "src/pages/journal/[...id].astro";
+    "src/pages/journal/index.astro";
+    "src/pages/journal/page/[page].astro";
+    "src/pages/now.astro";
+    "src/pages/robots.txt.ts";
+    "src/pages/rss.xml.ts";
+    "src/pages/studio/[...id].astro";
+    "src/pages/studio/index.astro";
+    "src/pages/studio/page/[page].astro";
+    "src/pages/topics/[topic].astro";
+    "src/pages/topics/index.astro";
+  }
+
+  subgraph "cluster_src/scripts" {
+    label="src/scripts";
+    "src/scripts/theme-controller.ts";
+  }
+
+  subgraph "cluster_src/styles" {
+    label="src/styles";
+    "src/styles/global.css";
+  }
+
+  "src/components/EmptyState.astro" -> "src/components/ArrowLink.astro";
+  "src/components/EntryList.astro" -> "src/components/EmptyState.astro";
+  "src/components/EntryList.astro" -> "src/components/EntryPreview.astro";
+  "src/components/EntryList.astro" -> "src/lib/view-models.ts";
+  "src/components/EntryPreview.astro" -> "src/components/ArrowLink.astro";
+  "src/components/EntryPreview.astro" -> "src/components/TopicLink.astro";
+  "src/components/EntryPreview.astro" -> "src/lib/dates.ts";
+  "src/components/EntryPreview.astro" -> "src/lib/labels.ts";
+  "src/components/EntryPreview.astro" -> "src/lib/view-models.ts";
+  "src/components/Pagination.astro" -> "src/config/navigation.ts";
+  "src/components/Pagination.astro" -> "src/lib/pagination.ts";
+  "src/components/SEO.astro" -> "src/config/site.ts";
+  "src/components/SEO.astro" -> "src/lib/structured-data.ts";
+  "src/components/SiteHeader.astro" -> "src/components/ThemeToggle.astro";
+  "src/components/TopicLink.astro" -> "src/lib/labels.ts";
+  "src/components/TopicLink.astro" -> "src/lib/routes.ts";
+  "src/components/TopicLink.astro" -> "src/lib/topics.ts";
+  "src/components/TopicList.astro" -> "src/components/TopicLink.astro";
+  "src/components/TopicList.astro" -> "src/lib/topics.ts";
+  "src/config/site.ts" -> "src/config/site-schema.ts";
+  "src/config/site.ts" -> "src/config/site.config.json";
+  "src/content.config.ts" -> "src/lib/content.ts";
+  "src/layouts/BaseLayout.astro" -> "src/components/SEO.astro";
+  "src/layouts/BaseLayout.astro" -> "src/components/SiteFooter.astro";
+  "src/layouts/BaseLayout.astro" -> "src/components/SiteHeader.astro";
+  "src/layouts/BaseLayout.astro" -> "src/config/navigation.ts";
+  "src/layouts/BaseLayout.astro" -> "src/config/site.ts";
+  "src/layouts/BaseLayout.astro" -> "src/scripts/theme-controller.ts";
+  "src/layouts/BaseLayout.astro" -> "src/styles/global.css";
+  "src/layouts/ContentLayout.astro" -> "src/components/ArrowLink.astro";
+  "src/layouts/ContentLayout.astro" -> "src/components/TopicList.astro";
+  "src/layouts/ContentLayout.astro" -> "src/layouts/BaseLayout.astro";
+  "src/layouts/ContentLayout.astro" -> "src/lib/dates.ts";
+  "src/layouts/ContentLayout.astro" -> "src/lib/labels.ts";
+  "src/layouts/ContentLayout.astro" -> "src/lib/structured-data.ts";
+  "src/layouts/ListingLayout.astro" -> "src/components/SectionHeading.astro";
+  "src/layouts/ListingLayout.astro" -> "src/layouts/BaseLayout.astro";
+  "src/lib/collections.ts" -> "src/lib/content.ts";
+  "src/lib/dates.ts" -> "src/config/site.ts";
+  "src/lib/labels.ts" -> "src/lib/content.ts";
+  "src/lib/preview.ts" -> "src/lib/view-models.ts";
+  "src/lib/structured-data.ts" -> "src/config/site.ts";
+  "src/lib/structured-data.ts" -> "src/lib/dates.ts";
+  "src/lib/structured-data.ts" -> "src/lib/routes.ts";
+  "src/lib/view-models.ts" -> "src/lib/routes.ts";
+  "src/lib/view-models.ts" -> "src/lib/topics.ts";
+  "src/pages/404.astro" -> "src/components/ArrowLink.astro";
+  "src/pages/404.astro" -> "src/layouts/BaseLayout.astro";
+  "src/pages/about.astro" -> "src/components/ArrowLink.astro";
+  "src/pages/about.astro" -> "src/config/site.ts";
+  "src/pages/about.astro" -> "src/layouts/BaseLayout.astro";
+  "src/pages/about.astro" -> "src/lib/collections.ts";
+  "src/pages/about.astro" -> "src/lib/dates.ts";
+  "src/pages/about.astro" -> "src/lib/structured-data.ts";
+  "src/pages/index.astro" -> "src/components/ArrowLink.astro";
+  "src/pages/index.astro" -> "src/components/EmptyState.astro";
+  "src/pages/index.astro" -> "src/components/EntryList.astro";
+  "src/pages/index.astro" -> "src/components/SectionHeading.astro";
+  "src/pages/index.astro" -> "src/config/site.ts";
+  "src/pages/index.astro" -> "src/layouts/BaseLayout.astro";
+  "src/pages/index.astro" -> "src/lib/collections.ts";
+  "src/pages/index.astro" -> "src/lib/dates.ts";
+  "src/pages/index.astro" -> "src/lib/preview.ts";
+  "src/pages/index.astro" -> "src/lib/structured-data.ts";
+  "src/pages/index.astro" -> "src/lib/view-models.ts";
+  "src/pages/journal/[...id].astro" -> "src/layouts/ContentLayout.astro";
+  "src/pages/journal/[...id].astro" -> "src/lib/collections.ts";
+  "src/pages/journal/[...id].astro" -> "src/lib/routes.ts";
+  "src/pages/journal/[...id].astro" -> "src/lib/structured-data.ts";
+  "src/pages/journal/index.astro" -> "src/components/EntryList.astro";
+  "src/pages/journal/index.astro" -> "src/components/Pagination.astro";
+  "src/pages/journal/index.astro" -> "src/components/TopicList.astro";
+  "src/pages/journal/index.astro" -> "src/layouts/ListingLayout.astro";
+  "src/pages/journal/index.astro" -> "src/lib/collections.ts";
+  "src/pages/journal/index.astro" -> "src/lib/pagination.ts";
+  "src/pages/journal/index.astro" -> "src/lib/preview.ts";
+  "src/pages/journal/index.astro" -> "src/lib/topics.ts";
+  "src/pages/journal/index.astro" -> "src/lib/view-models.ts";
+  "src/pages/journal/page/[page].astro" -> "src/components/EntryList.astro";
+  "src/pages/journal/page/[page].astro" -> "src/components/Pagination.astro";
+  "src/pages/journal/page/[page].astro" -> "src/layouts/ListingLayout.astro";
+  "src/pages/journal/page/[page].astro" -> "src/lib/collections.ts";
+  "src/pages/journal/page/[page].astro" -> "src/lib/pagination.ts";
+  "src/pages/journal/page/[page].astro" -> "src/lib/view-models.ts";
+  "src/pages/now.astro" -> "src/components/ArrowLink.astro";
+  "src/pages/now.astro" -> "src/config/site.ts";
+  "src/pages/now.astro" -> "src/layouts/BaseLayout.astro";
+  "src/pages/now.astro" -> "src/lib/collections.ts";
+  "src/pages/now.astro" -> "src/lib/dates.ts";
+  "src/pages/robots.txt.ts" -> "src/config/site.ts";
+  "src/pages/rss.xml.ts" -> "src/config/navigation.ts";
+  "src/pages/rss.xml.ts" -> "src/config/site.ts";
+  "src/pages/rss.xml.ts" -> "src/lib/collections.ts";
+  "src/pages/rss.xml.ts" -> "src/lib/routes.ts";
+  "src/pages/studio/[...id].astro" -> "src/components/ArrowLink.astro";
+  "src/pages/studio/[...id].astro" -> "src/layouts/ContentLayout.astro";
+  "src/pages/studio/[...id].astro" -> "src/lib/collections.ts";
+  "src/pages/studio/[...id].astro" -> "src/lib/routes.ts";
+  "src/pages/studio/[...id].astro" -> "src/lib/structured-data.ts";
+  "src/pages/studio/index.astro" -> "src/components/EntryList.astro";
+  "src/pages/studio/index.astro" -> "src/components/Pagination.astro";
+  "src/pages/studio/index.astro" -> "src/components/TopicList.astro";
+  "src/pages/studio/index.astro" -> "src/layouts/ListingLayout.astro";
+  "src/pages/studio/index.astro" -> "src/lib/collections.ts";
+  "src/pages/studio/index.astro" -> "src/lib/pagination.ts";
+  "src/pages/studio/index.astro" -> "src/lib/preview.ts";
+  "src/pages/studio/index.astro" -> "src/lib/topics.ts";
+  "src/pages/studio/index.astro" -> "src/lib/view-models.ts";
+  "src/pages/studio/page/[page].astro" -> "src/components/EntryList.astro";
+  "src/pages/studio/page/[page].astro" -> "src/components/Pagination.astro";
+  "src/pages/studio/page/[page].astro" -> "src/layouts/ListingLayout.astro";
+  "src/pages/studio/page/[page].astro" -> "src/lib/collections.ts";
+  "src/pages/studio/page/[page].astro" -> "src/lib/pagination.ts";
+  "src/pages/studio/page/[page].astro" -> "src/lib/view-models.ts";
+  "src/pages/topics/[topic].astro" -> "src/components/EntryList.astro";
+  "src/pages/topics/[topic].astro" -> "src/layouts/ListingLayout.astro";
+  "src/pages/topics/[topic].astro" -> "src/lib/collections.ts";
+  "src/pages/topics/[topic].astro" -> "src/lib/topics.ts";
+  "src/pages/topics/[topic].astro" -> "src/lib/view-models.ts";
+  "src/pages/topics/index.astro" -> "src/components/EmptyState.astro";
+  "src/pages/topics/index.astro" -> "src/components/TopicList.astro";
+  "src/pages/topics/index.astro" -> "src/layouts/ListingLayout.astro";
+  "src/pages/topics/index.astro" -> "src/lib/collections.ts";
+  "src/pages/topics/index.astro" -> "src/lib/topics.ts";
+}
