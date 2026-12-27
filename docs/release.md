@@ -11,7 +11,7 @@ npx playwright install chromium webkit
 npm run release && node scripts/package.mjs
 ```
 
-Linux 上准备浏览器及系统依赖可使用 `npx playwright install --with-deps chromium webkit`。浏览器验收从内存路由读取实际的 `dist/` 文件，模拟子目录托管，检查页面报错与意外请求。它不涉及线上服务器的 HTTPS、缓存或访问控制。
+Linux 上准备浏览器及系统依赖可使用 `npx playwright install --with-deps chromium webkit`。本地默认从内存路由读取实际的 `dist/` 文件。GitHub Actions 会在运行器的回环地址启动静态预览，在 `/gallery/` 子目录完成两种浏览器验收。可用 `ALUNE_HTTP=1 npm run e2e` 复现，需空出 4173 端口。两种模式均检查页面报错、HTTP 错误及意外请求。验收通过后会将部署包解压，逐字节对比已测试的构建。线上 HTTPS、缓存和访问控制仍需在部署时核对。
 
 ### 交付前逐项检查
 

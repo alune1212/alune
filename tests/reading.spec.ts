@@ -43,6 +43,16 @@ test('思考目录可直达《两步》，再从文末的一问进入《第一�
   await expect(opening).toHaveText('月亮原本被屋檐遮住了一半。')
   await expect(page.locator('#signature')).toBeInViewport()
   await expect(page.locator('#rest')).toHaveCSS('opacity', '1')
+  // At both reference sizes the deliberate breaks must fit without a trailing orphan.
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  const lines = await page
+    .locator('.story p')
+    .evaluateAll((paragraphs) =>
+      paragraphs.map((p) =>
+        Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)),
+      ),
+    )
+  expect(lines).toEqual([1, 2, 1, 2])
 
   await page.locator('#echo a').click()
   await expect(page.locator('#thought p')).toBeInViewport()

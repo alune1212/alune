@@ -258,6 +258,11 @@ footer {
   letter-spacing: 0.15em;
   font-variant-numeric: tabular-nums;
 }
+/* WebKit can restore button focus after dismissing the clock with a tap. */
+#time:focus-visible {
+  outline-offset: 1px;
+  border-radius: 4px;
+}
 #time i {
   display: block;
   width: 1.07em;

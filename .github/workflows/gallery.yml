@@ -30,9 +30,10 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run check
       - run: npx playwright install --with-deps --only-shell chromium webkit
-      - run: npm run e2e
+      - name: Test the production site over HTTP under /gallery/
+        run: npm run e2e
         env:
-          ALUNE_PREVIEWS: ${{ github.ref == 'refs/heads/release/alune-v1-acceptance' }}
+          ALUNE_HTTP: '1'
       - name: Collect UI evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -44,6 +45,9 @@ jobs:
       - name: Package the tested build
         run: |
           node scripts/package.mjs
+          unpacked=$(mktemp -d)
+          unzip -q output/release/ALUNE-dist.zip -d "$unpacked"
+          diff -rq dist "$unpacked"
           sha256sum dist/index.html dist/assets/* dist/moon.svg
           (cd output/release && sha256sum -c SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v6

@@ -327,7 +327,7 @@ export class Studio {
     cancelAnimationFrame(this.animation)
     this.count = 100
     this.update({ phase: 'done', paused: false })
-    this.painter.paint(100)
+    this.painter.finishReplay()
   }
 
   pause(paused: boolean) {

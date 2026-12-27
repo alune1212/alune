@@ -141,6 +141,12 @@ export class Painter {
     }
   }
 
+  finishReplay() {
+    this.paint(100)
+    // The finished picture is on the ink canvas. Drop the scrub buffers until replay.
+    this.buffers.clear()
+  }
+
   drawLive(points: Point[]) {
     if (this.disposed) return
     this.lastPaint = ''

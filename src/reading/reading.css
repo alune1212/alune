@@ -62,7 +62,7 @@
 }
 
 .story {
-  width: 18.12em;
+  width: 18.9em;
   max-width: 88vw;
 }
 
@@ -70,6 +70,10 @@
 #thought p,
 .essay p {
   white-space: pre-line;
+}
+#flow:lang(zh) .story p,
+#flow:lang(zh) .essay p {
+  text-wrap: balance;
 }
 #rest p {
   margin-block-start: clamp(0.65em, 3.44svh, 1.32em);
@@ -94,7 +98,7 @@
 }
 
 #echo a {
-  margin-left: max(6vw, calc(50% - 9.06em));
+  margin-left: max(6vw, calc(50% - 9.45em));
   max-width: 82vw;
 }
 
@@ -165,7 +169,7 @@
 }
 
 .essay {
-  width: min(80vw, 29em);
+  width: min(80vw, 30em);
   font-size: clamp(17px, 1.57vw, 30px);
   line-height: 1.86;
   letter-spacing: 0.107em;
@@ -312,7 +316,7 @@ html:has(#colophon:not([hidden])) {
     line-height: 1.85;
   }
   .story {
-    width: 17em;
+    width: 17.55em;
   }
   #rest p {
     margin-top: 2.95svh;
@@ -321,7 +325,7 @@ html:has(#colophon:not([hidden])) {
     margin-top: 6.3svh;
   }
   #echo a {
-    margin-left: max(8vw, calc(50% - 8.5em));
+    margin-left: max(8vw, calc(50% - 8.775em));
   }
   #echo :is(span, small) {
     font-size: 0.83em;

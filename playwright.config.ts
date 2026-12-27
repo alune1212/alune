@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
+const serve = process.env.ALUNE_HTTP === '1'
+const preview = 'http://127.0.0.1:4173/gallery/'
+
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
@@ -9,8 +12,15 @@ export default defineConfig({
   workers: 2,
   reporter: 'list',
   outputDir: process.env.ALUNE_TEST_OUTPUT ?? 'test-results',
+  webServer: serve
+    ? {
+        command: 'npm run preview -- --base /gallery/ --port 4173 --strictPort',
+        url: preview,
+        reuseExistingServer: false,
+      }
+    : undefined,
   use: {
-    baseURL: 'https://alune.test/gallery/',
+    baseURL: serve ? preview : 'https://alune.test/gallery/',
     contextOptions: { reducedMotion: 'reduce' },
     locale: 'zh-CN',
     timezoneId: 'Asia/Shanghai',

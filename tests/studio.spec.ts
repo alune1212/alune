@@ -3,15 +3,8 @@ import type { Page, TestInfo } from '@playwright/test'
 import { key } from '../src/visit'
 
 const stored = (page: Page) => page.evaluate((name) => localStorage.getItem(name), key)
-const evidence = async (page: Page, info: TestInfo, name: string) => {
-  await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: false })
-  if (process.env.ALUNE_PREVIEWS === 'true') {
-    const jpeg = await page.screenshot({ type: 'jpeg', quality: 67, scale: 'css' })
-    for (const [part, bytes] of (jpeg.toString('base64').match(/.{1,4096}/g) ?? []).entries()) {
-      console.log('ALUNE_PREVIEW', info.project.name, name, part, bytes)
-    }
-  }
-}
+const evidence = (page: Page, info: TestInfo, name: string) =>
+  page.screenshot({ path: info.outputPath(name + '.png'), fullPage: false })
 
 async function paintedInk(page: Page) {
   return page.locator('#ink').evaluate((canvas: HTMLCanvasElement) => {
