@@ -26,17 +26,17 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - run: npm ci
-      - name: Check production and build dependencies
-        id: audit
-        run: npm audit --audit-level=high
-      - name: Show candidate lockfile changes for review
-        if: failure() && steps.audit.outcome == 'failure'
+      - name: Resolve patched tooling in a temporary copy
         run: |
           sandbox=$(mktemp -d)
           cp package.json package-lock.json "$sandbox/"
-          (cd "$sandbox" && npm audit fix --ignore-scripts --package-lock-only --no-fund) || true
-          diff -u package-lock.json "$sandbox/package-lock.json" || true
+          cd "$sandbox"
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact vite@8.3.7
+          npm update parse5 --package-lock-only --ignore-scripts
+          diff -u "$GITHUB_WORKSPACE/package-lock.json" package-lock.json || test "$?" -eq 1
+          npm audit --audit-level=high
+      - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run check
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e
