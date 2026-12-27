@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.node-cache/
+.vite/
+.DS_Store
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+blob-report/
+coverage/
+*.log
+# The original visual studies and offline prototypes stay local.
+generated_images/
+output/
+*-chengshan-prototype.html

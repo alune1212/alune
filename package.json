@@ -1,0 +1,37 @@
+{
+  "name": "alune",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ALUNE · 一线成山与两步",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/verify-dist.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'src/**/*.test.mjs' 'tests/*.test.mjs'",
+    "check": "npm test && npm run build && npm run smoke",
+    "e2e": "playwright test",
+    "release": "npm run check && npm run e2e",
+    "smoke": "node --test tests/mount.smoke.mjs",
+    "pack:site": "npm run check && node scripts/package.mjs"
+  },
+  "dependencies": {
+    "motion": "13.4.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.0",
+    "typescript": "6.0.3",
+    "vite": "8.3.3",
+    "jsdom": "29.1.1"
+  }
+}
