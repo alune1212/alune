@@ -27,6 +27,16 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - name: Check production and build dependencies
+        id: audit
+        run: npm audit --audit-level=high
+      - name: Show candidate lockfile changes for review
+        if: failure() && steps.audit.outcome == 'failure'
+        run: |
+          sandbox=$(mktemp -d)
+          cp package.json package-lock.json "$sandbox/"
+          (cd "$sandbox" && npm audit fix --ignore-scripts --package-lock-only --no-fund) || true
+          diff -u package-lock.json "$sandbox/package-lock.json" || true
       - run: npm run check
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e
