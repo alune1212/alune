@@ -4,6 +4,8 @@ import type { Ridge } from './model.ts'
 // Normalized geometry survives both changes of light and backing-store resizes.
 // Use 32-bit samples for the decorative banks. The user's own trace keeps full precision.
 export type Bank = {
+  min: number
+  max: number
   top: Float64Array
   base: number
   kind: number
@@ -66,7 +68,15 @@ function bank(
       glow: k % 4 === 0,
     }
   })
-  return { top, base, kind, intensity, opacity, high, wash, contours }
+  let min = 1,
+    max = 0
+  for (const line of [...wash, ...contours.map((strand) => strand.line)]) {
+    for (let i = 0; i <= N; i++) {
+      min = Math.min(min, line[i])
+      max = Math.max(max, line[i])
+    }
+  }
+  return { min, max, top, base, kind, intensity, opacity, high, wash, contours }
 }
 
 export function distant(): Bank[] {

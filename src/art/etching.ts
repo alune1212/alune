@@ -20,7 +20,7 @@ export function blank(document: Document, width: number, height: number) {
   return canvas
 }
 
-/** Transient backing stores for a single replay. The finished artwork needs none. */
+/** A replay can be inspected in either direction until the scene or stroke changes. */
 export class Buffers {
   private layers: Partial<Record<BufferName, HTMLCanvasElement>> = {}
   steps = 0
@@ -111,15 +111,23 @@ function etch(
     const gain = (0.63 + random(j + source.seed) * 0.22) * Math.pow(1 - 0.96 * depth, 0.71)
     const tone = depth < 0.315 || j % 7 === 0 ? threads : cool
     const width = (0.94 + 0.29 * random(31 * j)) * scale
-    drawLine(brush, line, w, h)
+    // Keep the penultimate stack so stepping back from 100 is just a blit.
+    // The very last (deepest) thread goes directly under that stack.
+    const finalThread = buffers && j === copies.length - 1
+    const pen = finalThread ? target : brush
+    if (finalThread) {
+      pen.save()
+      pen.lineJoin = 'round'
+    }
+    drawLine(pen, line, w, h)
     const stroke = (pigment: CanvasGradient, opacity: number, weight: number) => {
-      brush.strokeStyle = pigment
-      brush.globalAlpha = opacity
-      brush.lineWidth = weight
-      brush.stroke()
+      pen.strokeStyle = pigment
+      pen.globalAlpha = opacity
+      pen.lineWidth = weight
+      pen.stroke()
     }
     const glint = 0.4 * (1 - depth / 0.18)
-    if (buffers) {
+    if (buffers && !finalThread) {
       if (glint > 0) stroke(gold, glint, 1.4 * scale)
       if (j % 2 === 0) stroke(tone, gain * 0.107, 10 * scale)
       stroke(tone, gain * 0.22, 3.6 * scale)
@@ -130,10 +138,11 @@ function etch(
       if (j % 2 === 0) stroke(tone, gain * 0.107, 10 * scale)
       if (glint > 0) stroke(gold, glint, 1.4 * scale)
     }
+    if (finalThread) pen.restore()
   }
   brush.restore()
   if (buffers) {
-    buffers.steps = count
+    buffers.steps = Math.min(count, copies.length - 1)
     target.globalAlpha = 1
     target.drawImage(brush.canvas, 0, 0)
   }

@@ -29,11 +29,23 @@ export function useClock() {
 
   useEffect(() => {
     if (clock.mode !== 'tour') return
-    const timer = window.setInterval(() => {
-      if (!document.hidden) set((prev) => (prev.mode === 'tour' ? stepTour(prev) : prev))
-    }, 3200)
-    return () => window.clearInterval(timer)
-  }, [clock.mode])
+    // Allow a full interval to see each painting even when rendering a scene
+    // took longer than a frame. Background tabs wait for the visitor to return.
+    let timer: number
+    function schedule() {
+      window.clearTimeout(timer)
+      if (!document.hidden)
+        timer = window.setTimeout(() => {
+          set((prev) => (prev.mode === 'tour' ? stepTour(prev) : prev))
+        }, 3200)
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', schedule)
+    }
+  }, [clock])
 
   return {
     clock,

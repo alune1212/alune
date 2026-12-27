@@ -189,7 +189,7 @@ export function pigment(g: Context, w: number, id: number, air: Lighting) {
 }
 
 // Etch a translucent bank from a silhouette. The contour field varies slowly in depth.
-function bank(g: Context, w: number, h: number, air: Lighting, shape: Bank) {
+function bank(g: Context, w: number, h: number, air: Lighting, shape: Bank, mask: Context) {
   const { high, top, base, kind, intensity, opacity, contours, wash } = shape
   const { brightness: light, rose: twilight, moonlight } = air
   const scale = Math.max(0.65, Math.min(w / 1400, h / 780))
@@ -228,58 +228,100 @@ function bank(g: Context, w: number, h: number, air: Lighting, shape: Bank) {
     [base, fog([4, 17, 34], [220, 235, 246], [141, 122, 154]) + '00'],
   ])
   under(g, top, w, h, body, opacity)
-  g.save()
-  g.clip()
+  g.globalAlpha = 1
+  // Accumulate the wash in a tight strip, then apply the silhouette once.
+  // Away from the high summit every wash and strand uses the same opaque
+  // horizontal gradient, so coverage can be drawn in solid ink and tinted once.
+  const y = Math.floor(shape.min * h - h * 0.025 - 3 * scale) - 1
+  const height = Math.ceil(shape.max * h + h * 0.025 + 3 * scale) + 1 - y
+  mask.clearRect(0, 0, w, height)
+  mask.save()
+  mask.translate(0, -y)
+  mask.lineCap = mask.lineJoin = 'round'
   // A wash gathers on one side of the high ridges and thins into the valley.
   const litho = kind === 3 ? 0.02 : high ? 0.116 : kind === 1 ? 0.092 : 0.047
   const strengthScale = intensity * (1 - 0.03 * light - 0.62 * air.depth)
 
-  g.strokeStyle = glow
+  mask.strokeStyle = high ? glow : '#000'
   for (let j = 0; j < wash.length; j++) {
-    drawLine(g, wash[j], w, h)
-    g.globalAlpha = strengthScale * litho * Math.pow(1 - j / wash.length, 1.45)
-    g.lineWidth = h * (high ? 0.031 : 0.024)
-    g.stroke()
+    drawLine(mask, wash[j], w, h)
+    mask.globalAlpha = strengthScale * litho * Math.pow(1 - j / wash.length, 1.45)
+    mask.lineWidth = h * (high ? 0.031 : 0.024)
+    mask.stroke()
     if (j > 2 && j % 3 === 0) {
-      g.globalAlpha *= 0.45
-      g.lineWidth = h * 0.05
-      g.stroke()
+      mask.globalAlpha *= 0.45
+      mask.lineWidth = h * 0.05
+      mask.stroke()
     }
   }
-  g.restore()
-  g.strokeStyle = bright
-  for (let k = contours.length - 1; k >= 0; k--) {
+  mask.globalAlpha = 1
+  mask.globalCompositeOperation = 'destination-in'
+  drawLine(mask, top, w, h)
+  mask.lineTo(w, h)
+  mask.lineTo(0, h)
+  mask.closePath()
+  mask.fill()
+  mask.globalCompositeOperation = 'source-over'
+  if (high) mask.strokeStyle = bright
+  for (let k = contours.length - 1; k > 0; k--) {
     const strand = contours[k]
-    drawLine(g, strand.line, w, h)
     const strength = strand.gain * (1 - 0.4 * air.depth)
-    g.globalAlpha = limit(k === 0 ? intensity * 0.76 : strength)
-    g.lineWidth = scale * strand.width
-    g.stroke()
-    if (k === 0 && (light > 0.015 || twilight > 0.02 || air.blue > 0.01)) {
-      g.save()
-      g.strokeStyle = palette(air, [181, 211, 244], [255, 248, 227], [255, 211, 171])
-      const rim = (light + 0.74 * twilight + 0.53 * air.blue) * intensity
-      for (const [width, strength] of [
-        [17, 0.036],
-        [8, 0.068],
-        [3, 0.15],
-        [1, 0.4],
-      ]) {
-        g.lineWidth = width * scale
-        g.globalAlpha = limit(strength * rim * (high ? 1.4 : kind === 3 ? 0.59 : 1))
-        g.stroke()
-      }
-      g.restore()
-    }
+    if (strength <= 0) continue
+    drawLine(mask, strand.line, w, h)
+    mask.globalAlpha = strength
+    mask.lineWidth = scale * strand.width
+    mask.stroke()
     if (strand.glow) {
-      g.globalAlpha = limit(k === 0 ? intensity * 0.15 : strength * 0.31)
-      g.lineWidth = scale * (k === 0 ? 5.7 : 3.4)
+      mask.globalAlpha = strength * 0.31
+      mask.lineWidth = scale * 3.4
+      mask.stroke()
+    }
+  }
+  if (!high) {
+    mask.globalAlpha = 1
+    mask.globalCompositeOperation = 'source-in'
+    mask.fillStyle = bright
+    mask.fillRect(0, y, w, height)
+  }
+  mask.restore()
+  g.drawImage(mask.canvas, 0, 0, w, height, 0, y, w, height)
+  g.strokeStyle = bright
+  const strand = contours[0]
+  drawLine(g, strand.line, w, h)
+  g.globalAlpha = limit(intensity * 0.76)
+  g.lineWidth = scale * strand.width
+  g.stroke()
+  if (light > 0.015 || twilight > 0.02 || air.blue > 0.01) {
+    g.save()
+    g.strokeStyle = palette(air, [181, 211, 244], [255, 248, 227], [255, 211, 171])
+    const rim = (light + 0.74 * twilight + 0.53 * air.blue) * intensity
+    for (const [width, strength] of [
+      [17, 0.036],
+      [8, 0.068],
+      [3, 0.15],
+      [1, 0.4],
+    ]) {
+      g.lineWidth = width * scale
+      g.globalAlpha = limit(strength * rim * (high ? 1.4 : kind === 3 ? 0.59 : 1))
       g.stroke()
     }
+    g.restore()
+  }
+  if (strand.glow) {
+    g.globalAlpha = limit(intensity * 0.15)
+    g.lineWidth = scale * 5.7
+    g.stroke()
   }
   g.restore()
 }
 
 export function paintBanks(g: Context, w: number, h: number, air: Lighting, shapes: Bank[]) {
-  for (const shape of shapes) bank(g, w, h, air, shape)
+  const strip = g.canvas.ownerDocument.createElement('canvas')
+  strip.width = w
+  const scale = Math.max(0.65, Math.min(w / 1400, h / 780))
+  strip.height = Math.ceil(h * (Math.max(...shapes.map((s) => s.max - s.min)) + 0.05) + 6 * scale) + 4
+  const mask = strip.getContext('2d')
+  if (!mask) throw new Error('2D canvas unavailable')
+  for (const shape of shapes) bank(g, w, h, air, shape, mask)
+  strip.width = strip.height = 1
 }

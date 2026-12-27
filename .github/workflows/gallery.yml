@@ -26,20 +26,13 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - name: Resolve patched tooling in a temporary copy
-        run: |
-          sandbox=$(mktemp -d)
-          cp package.json package-lock.json "$sandbox/"
-          cd "$sandbox"
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact vite@8.3.7
-          npm update parse5 --package-lock-only --ignore-scripts
-          diff -u "$GITHUB_WORKSPACE/package-lock.json" package-lock.json || test "$?" -eq 1
-          npm audit --audit-level=high
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm run check
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps --only-shell chromium webkit
       - run: npm run e2e
+        env:
+          ALUNE_PREVIEWS: ${{ github.ref == 'refs/heads/release/alune-v1-acceptance' }}
       - name: Collect UI evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -48,7 +41,11 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
-      - run: node scripts/package.mjs
+      - name: Package the tested build
+        run: |
+          node scripts/package.mjs
+          sha256sum dist/index.html dist/assets/* dist/moon.svg
+          (cd output/release && sha256sum -c SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@v6
         with:
           name: alune-release

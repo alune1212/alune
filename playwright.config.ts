@@ -16,12 +16,15 @@ export default defineConfig({
     timezoneId: 'Asia/Shanghai',
     serviceWorkers: 'block',
     screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
+    trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true },
   },
   projects: [
     { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
     {
       name: 'phone',
+      // The Linux WebKit runner rasterizes two full-density scenes in parallel.
+      timeout: 150_000,
+      expect: { timeout: 25_000 },
       use: {
         browserName: 'webkit',
         viewport: { width: 390, height: 844 },

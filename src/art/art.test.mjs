@@ -124,3 +124,50 @@ test('text contrast against paper and the upper sky at every minute of the day',
   assert.equal(lettering(study(1334).paper).ink, '#f9e9d3')
   assert.equal(lettering(study(432).paper).ink, '#102643')
 })
+
+test('stepping back from the final thread reuses the first 99 and both mountain layers', async () => {
+  const { Painter } = await import('./painter.ts')
+  let strokes = 0
+  const gradient = () => ({ addColorStop() {} })
+  const make = () => {
+    const canvas = { ownerDocument: { createElement: make }, style: {}, getContext: () => brush }
+    const brush = {
+      canvas,
+      createLinearGradient: gradient,
+      createRadialGradient: gradient,
+      stroke() {
+        strokes++
+      },
+    }
+    for (const method of [
+      'beginPath',
+      'moveTo',
+      'lineTo',
+      'closePath',
+      'fill',
+      'fillRect',
+      'clearRect',
+      'save',
+      'restore',
+      'drawImage',
+      'scale',
+      'translate',
+    ])
+      brush[method] = () => {}
+    return canvas
+  }
+  const painter = new Painter({ sky: make(), moon: make(), back: make(), ink: make() })
+  painter.resize(390, 844, 2)
+  painter.scene(820, 21000)
+  painter.setStroke({ points: samples('双峰'), detail: 0.55 })
+  painter.paint(37)
+  painter.paint(100)
+  assert.ok(strokes > 1000)
+  strokes = 0
+  painter.paint(99)
+  assert.equal(strokes, 6) // only the gold ridge
+  strokes = 0
+  painter.paint(100)
+  assert.equal(strokes, 8) // the gold ridge plus the deepest thread and its glow
+  painter.destroy()
+})

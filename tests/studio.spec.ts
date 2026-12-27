@@ -3,8 +3,15 @@ import type { Page, TestInfo } from '@playwright/test'
 import { key } from '../src/visit'
 
 const stored = (page: Page) => page.evaluate((name) => localStorage.getItem(name), key)
-const evidence = (page: Page, info: TestInfo, name: string) =>
-  page.screenshot({ path: info.outputPath(name + '.png'), fullPage: false })
+const evidence = async (page: Page, info: TestInfo, name: string) => {
+  await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: false })
+  if (process.env.ALUNE_PREVIEWS === 'true') {
+    const jpeg = await page.screenshot({ type: 'jpeg', quality: 67, scale: 'css' })
+    for (const [part, bytes] of (jpeg.toString('base64').match(/.{1,4096}/g) ?? []).entries()) {
+      console.log('ALUNE_PREVIEW', info.project.name, name, part, bytes)
+    }
+  }
+}
 
 async function paintedInk(page: Page) {
   return page.locator('#ink').evaluate((canvas: HTMLCanvasElement) => {
@@ -116,28 +123,47 @@ test('跳过创作照常读到《两步》，不留下示例笔迹', async ({ pa
   expect(await stored(page)).toBeNull()
 })
 
-test('一昼夜预演可以中止并回到本地时间', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-27T07:12:00Z'))
+// Keep wall-clock delays from the software rasterizer out of the simulated time.
+async function openWithClock(page: Page) {
+  await page.clock.install({ time: new Date('2026-12-27T07:07:00Z') })
   await page.goto('./')
+  await expect(page.locator('#time')).toBeVisible()
+  await page.clock.pauseAt(new Date('2026-12-27T07:12:00Z'))
+  await expect(page.locator('#time')).toHaveText('15:12')
+}
+
+test('一昼夜预演可以中止并回到本地时间', async ({ page }) => {
+  await openWithClock(page)
   await page.locator('#time').click()
   await page.locator('#tour').click()
+  await page.clock.runFor(48)
   await expect(page.locator('#time')).toHaveAttribute('data-mode', 'tour')
+  await expect(page.locator('#time')).toHaveText('22:14')
   await expect(page.locator('#save')).toBeVisible()
+  await page.clock.runFor(3200)
   await expect(page.locator('#time')).toHaveText('02:30')
   await page.locator('#time').click()
   await page.locator('#now').click()
+  await expect(page.locator('#time')).toHaveAttribute('data-mode', 'live')
+  await page.clock.runFor(3300)
   await expect(page.locator('#time')).toHaveText('15:12')
   expect(await stored(page)).toBeNull()
 })
 
 test('动画能暂停、逐笔查看并跳到成画', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('./')
+  await openWithClock(page)
   await page.locator('#tools').click()
   await page.locator('#sample').click()
   await page.locator('[data-id="双峰"]').click()
+  await page.clock.runFor(48)
+  await page.clock.fastForward(750)
   await page.locator('#pause').click()
   await expect(page.locator('#pause')).toHaveText('继续')
+  const stopped = await page.locator('#scrub').inputValue()
+  expect(Number(stopped)).toBeGreaterThan(0)
+  await page.clock.runFor(3500)
+  await expect(page.locator('#scrub')).toHaveValue(stopped)
   await page.locator('#scrub').press('End')
   await expect(page.locator('#progress')).toContainText('100 / 100')
   await page.locator('#scrub').press('ArrowLeft')

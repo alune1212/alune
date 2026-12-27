@@ -139,7 +139,6 @@ export class Painter {
       const replay = n < 100 || this.buffers.steps > 0
       foreground(g, w, h, this.air, this.geometry, n, replay ? this.buffers : undefined)
     }
-    if (n === 100) this.buffers.clear()
   }
 
   drawLive(points: Point[]) {
