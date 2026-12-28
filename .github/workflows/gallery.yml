@@ -113,8 +113,6 @@ jobs:
           fi
           revision=$(git rev-parse HEAD)
           git push origin HEAD:refs/heads/gh-pages
-          # Pushes with GITHUB_TOKEN do not trigger the branch-based Pages build.
-          gh api --method POST "$repo/pages/builds" --jq .status
           for attempt in {1..60}; do
             build=$(gh api "$repo/pages/builds/latest" --jq '.commit + ":" + .status')
             echo "$build"
@@ -124,6 +122,11 @@ jobs:
                 exit 0 ;;
               "$revision:errored"|"$revision:failed") exit 1 ;;
             esac
+            # Some pushes already start a Pages build. Request one only if still missing.
+            if [[ "$attempt" == 5 && "$build" != "$revision:"* ]]; then
+              [[ "$(gh api "$repo/git/ref/heads/gh-pages" --jq .object.sha)" == "$revision" ]]
+              gh api --method POST "$repo/pages/builds" --jq .status
+            fi
             sleep 10
           done
           echo "::error::Timed out waiting for Pages revision $revision"

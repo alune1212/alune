@@ -46,7 +46,7 @@ Linux 上准备浏览器及系统依赖可使用 `npx playwright install --with-
 
 1. `verify` 以只读权限安装锁定依赖，执行 `npm audit --audit-level=high` 和 `npm run release`。验收包含单元测试、类型检查、生产构建、模拟交互以及 Chromium 和 WebKit 测试。解压后逐个比对通过验收的文件。截图与失败追踪可在 `browser-checks` 中查看。
 2. `publish` 从本次运行下载 `alune-release`，校验后只解压 `ALUNE-dist.zip`。仅此任务有仓库内容和 Pages 写权限。部署按顺序执行，推送前再次核对 `main`。已过期的构建会跳过。发布分支保留上一版带哈希的资源供旧标签页使用，根目录的 `SHA256SUMS` 只列出本次构建的公开文件。
-3. 工作流用仓库临时令牌推送 `gh-pages`，通过 `gh` 显式请求 Pages 构建。确认 Pages 报告的提交号与本次发布一致且构建成功后，逐个比对公网首页和静态文件。无需个人访问令牌。
+3. 工作流用仓库临时令牌推送 `gh-pages`，先用 `gh` 检查 Pages 是否已开始构建该提交。约 40 秒后仍无对应记录时，才主动请求一次构建。确认 Pages 报告的提交号与本次发布一致且构建成功后，逐个比对公网首页和静态文件。无需个人访问令牌。
 
 ## 发布检查和故障处理
 
