@@ -12,12 +12,12 @@ const moments = [
   [1334, '深夜', 'Night'],
 ] as const
 
-export function Clock({ en, minutes, live, open, selectTime, follow, tour }: Props) {
+export function Clock({ en, clock, open, selectTime, follow, tour }: Props) {
   // Keep the readout responsive without rebuilding the landscape for every pointer event.
   const [draft, setDraft] = useState<number | null>(null)
   const timer = useRef<number | undefined>(undefined)
-  const minute = draft ?? minutes
-  const following = live && draft === null
+  const minute = draft ?? clock.minutes
+  const following = clock.mode === 'live' && draft === null
   const label = formatted(minute)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])

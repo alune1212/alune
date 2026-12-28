@@ -7,7 +7,7 @@ import './reading.css'
 
 type ReadingProps = {
   en: boolean
-  visit: (id: string) => void
+  visit: (id: string, from: string) => void
   morning: number
   sunset: number
   hiddenBehindAbout: boolean
@@ -20,12 +20,14 @@ type ColophonProps = {
 
 export function Reading({ en, visit, morning, sunset, hiddenBehindAbout }: ReadingProps) {
   const { steps, thought, map } = en ? articles.en : articles.zh
+  // 中英文按段落顺序配对，使用段序作键以保留书签指向的节点。
   const [opening, ...rest] = steps.paragraphs
 
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    visit(event.currentTarget.hash.slice(1))
+    const link = event.currentTarget
+    visit(link.hash.slice(1), link.closest('#directory') ? 'directory' : steps.id)
   }
 
   return (
@@ -35,8 +37,8 @@ export function Reading({ en, visit, morning, sunset, hiddenBehindAbout }: Readi
         <div className="story">
           <p id="beginning">{opening}</p>
           <div id="rest">
-            {rest.map((text) => (
-              <p key={text}>{text}</p>
+            {rest.map((text, index) => (
+              <p key={index}>{text}</p>
             ))}
             <h2 id="signature">{en ? steps.title : `《${steps.title}》`}</h2>
           </div>
@@ -71,16 +73,16 @@ export function Reading({ en, visit, morning, sunset, hiddenBehindAbout }: Readi
       </section>
 
       <article id={thought.id} className="leaf" aria-label={thought.title} tabIndex={-1}>
-        {thought.paragraphs.map((text) => (
-          <p key={text}>{text}</p>
+        {thought.paragraphs.map((text, index) => (
+          <p key={index}>{text}</p>
         ))}
       </article>
 
       <article id={map.id} className="leaf" aria-labelledby="mapTitle" tabIndex={-1}>
         <div className="essay">
           <h2 id="mapTitle">{map.title}</h2>
-          {map.paragraphs.map((text) => (
-            <p key={text}>{text}</p>
+          {map.paragraphs.map((text, index) => (
+            <p key={index}>{text}</p>
           ))}
         </div>
       </article>

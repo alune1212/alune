@@ -20,6 +20,23 @@ async function toDesk(page: Page) {
   await expect(page.locator('#center')).toBeVisible()
 }
 
+async function dragLine(page: Page, endY: number) {
+  const { width, height } = page.viewportSize()!
+  await page.mouse.move(width * 0.2, height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(width * 0.8, height * endY, { steps: 5 })
+  await expect(page.locator('#studio')).toHaveAttribute('data-drawing', 'true')
+}
+
+async function drawOriginal(page: Page) {
+  await page.goto('./')
+  await toDesk(page)
+  await page.locator('#start').click()
+  await dragLine(page, 0.35)
+  await page.mouse.up()
+  await expect(page.locator('#save')).toBeVisible()
+}
+
 test('月下首屏、创作、选择天色、刷新恢复、清除后重访', async ({ page }, info) => {
   const mobile = info.project.name === 'phone'
   await page.setViewportSize(mobile ? { width: 426, height: 923 } : { width: 1672, height: 941 })
@@ -89,6 +106,59 @@ test('月下首屏、创作、选择天色、刷新恢复、清除后重访', as
   await toDesk(page)
   await expect(page.locator('#start')).toBeVisible()
   expect(await stored(page)).toBeNull()
+})
+
+test('一昼夜预演期间按 Esc 取消重画，松开鼠标后原笔不变', async ({ page }) => {
+  await drawOriginal(page)
+  const original = await stored(page)
+  expect(original).not.toBeNull()
+  await page.locator('#time').click()
+  await page.locator('#tour').click()
+  await expect(page.locator('#time')).toHaveAttribute('data-mode', 'tour')
+  await page.locator('#again').click()
+  await dragLine(page, 0.65)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(page.locator('#start')).toBeVisible()
+  expect(await stored(page)).toBe(original)
+})
+
+test('拒绝本地存储后，试用示例仍能恢复本次手绘并导出', async ({ page }) => {
+  test.slow()
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('禁止本地存储', 'SecurityError')
+      },
+    })
+  })
+  await page.clock.setFixedTime(new Date('2026-12-25T14:14:00Z'))
+  await drawOriginal(page)
+  const ink = () => page.locator('#ink').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  const original = await ink()
+  await page.locator('#tools').click()
+  await page.locator('#sample').click()
+  await page.locator('[data-id="打圈"]').click()
+  await expect.poll(async () => (await ink()) === original).toBe(false)
+  await page.locator('#tools').click()
+  await page.getByRole('button', { name: '看上次的一笔' }).click()
+  await expect.poll(async () => (await ink()) === original).toBe(true)
+  await page.locator('#save').click()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#wide').click()])
+  expect(await download.failure()).toBeNull()
+})
+
+test('画桌略微滚动后仍能一次取消落笔并恢复触摸滚动', async ({ page }) => {
+  await page.goto('./')
+  await toDesk(page)
+  const start = page.locator('#start')
+  await start.click()
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 1.33))
+  await expect(page.locator('#title')).not.toHaveCSS('opacity', '1')
+  await expect(start).toHaveAttribute('aria-pressed', 'true')
+  await start.click()
+  await expect(start).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#paper')).not.toHaveCSS('touch-action', 'none')
 })
 
 test('跳过创作照常读到《两步》，不留下示例笔迹', async ({ page }, info) => {

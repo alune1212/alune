@@ -8,6 +8,16 @@ import { Artwork } from './Artwork.tsx'
 import { Colophon, Reading } from './reading/index.tsx'
 import { Panels, type Panel, type Props as PanelProps } from './panels/index.tsx'
 
+function chapter(id: string, replace = false) {
+  // 从首页滚到画桌仍保留无片段入口，避免普通重访跳过月亮。
+  if (id === 'work' && !location.hash) return
+  const url = new URL(location.href)
+  url.hash = id === 'home' ? '' : id
+  if (url.hash === location.hash) return
+  if (replace) history.replaceState(null, '', url)
+  else history.pushState(null, '', url)
+}
+
 export function App() {
   const [studio] = useState(() => new Studio())
   const desk = useSyncExternalStore(studio.subscribe, studio.snapshot)
@@ -95,13 +105,23 @@ export function App() {
         document.getElementById('menu')?.focus()
       } else if (about) setAbout(false)
       else if (desk.raw) studio.raw(false)
-      else if (touring) time.stop()
-      else studio.disarm()
+      else {
+        studio.disarm()
+        if (touring) time.stop()
+      }
       setNotice('')
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
   })
+
+  // 清除针对本机记录，调节和下载针对当前画作。目标改变后旧面板不能继续操作。
+  useLayoutEffect(() => {
+    setPanel((current) => (current === 'forget' ? null : current))
+  }, [desk.saved])
+  useLayoutEffect(() => {
+    setPanel((current) => (current === 'tune' || current === 'save' ? null : current))
+  }, [desk.stroke])
 
   const closeUi = () => {
     setMenu(false)
@@ -117,16 +137,25 @@ export function App() {
     }
     setPanel(next)
   }
-  function visit(id: string) {
+  function visit(id: string, keyboard = false) {
     closeUi()
     setAbout(false)
-    // Wait until the native modal has restored focus and released the page.
-    requestAnimationFrame(() => studio.visit(id))
+    chapter(id)
+    // 等原生弹窗归还焦点后再进入画桌，键盘操作直接定位到可用控件。
+    requestAnimationFrame(() => {
+      const focusDesk = id === 'work' && keyboard
+      studio.visit(id, focusDesk)
+      if (focusDesk) {
+        const control = document.querySelector<HTMLElement>('#studio.ready #paper, #center button')
+        control?.focus({ preventScroll: true })
+      }
+    })
   }
   function atDesk(fn: () => void) {
     closeUi()
     setAbout(false)
     time.stop()
+    chapter('work')
     requestAnimationFrame(fn)
   }
   function action(id: Parameters<PanelProps['action']>[0]) {
@@ -141,7 +170,7 @@ export function App() {
         return visit('wind')
       case 'forget':
         closeUi()
-        studio.forget()
+        studio.forget(desk.saved)
         return
     }
   }
@@ -171,7 +200,7 @@ export function App() {
         hidden={about || menu}
         studio={studio}
         desk={desk}
-        work={() => visit('work')}
+        work={(keyboard) => visit('work', keyboard)}
         save={() => open('save')}
         clearNotice={() => setNotice('')}
       />
@@ -198,7 +227,7 @@ export function App() {
           </svg>
         </button>
         <nav id="navigation" aria-label={say('浏览', 'Navigation')} data-open={menu}>
-          <button id="works" onClick={() => visit('work')}>
+          <button id="works" onClick={(event) => visit('work', event.detail === 0)}>
             {say('作品', 'Works')}
           </button>
           <button id="essays" onClick={() => visit('directory')}>
@@ -278,7 +307,11 @@ export function App() {
       <div id="overhang" aria-hidden="true" />
       <Reading
         en={en}
-        visit={visit}
+        visit={(id, from) => {
+          // 自然滚到目录的访客也应能从文章后退到目录。
+          chapter(from, true)
+          visit(id)
+        }}
         morning={air.morning}
         sunset={air.sunset}
         hiddenBehindAbout={about || menu}
@@ -293,13 +326,12 @@ export function App() {
         en={en}
         day={day}
         hasSaved={!!desk.saved}
-        mine={desk.mine}
+        canRecover={!desk.mine && !!(desk.sessionStroke || desk.saved)}
         raw={desk.raw}
         stroke={desk.stroke}
         detail={desk.detail}
         speed={desk.speed}
-        minutes={clock.minutes}
-        live={local}
+        clock={clock}
         selectTime={time.choose}
         follow={() => {
           closeUi()
@@ -314,10 +346,10 @@ export function App() {
         }}
         useSample={(id) => atDesk(() => studio.sample(id))}
         tune={(detail, speed) => {
-          if (desk.stroke && detail !== desk.detail) atDesk(() => studio.tune(detail, speed))
+          if (desk.stroke && detail !== desk.detail) atDesk(() => studio.tune(detail, speed, desk.stroke))
           else {
             closeUi()
-            studio.tune(detail, speed)
+            studio.tune(detail, speed, desk.stroke)
           }
         }}
         action={action}

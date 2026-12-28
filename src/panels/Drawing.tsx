@@ -76,7 +76,8 @@ export function Samples({ en, day, useSample: tryLine }: Props) {
 }
 
 export function Tune({ en, day, stroke, detail, speed, tune }: Props) {
-  const [percent, setPercent] = useState(() => Math.round(detail * 100))
+  const [amount, setAmount] = useState(detail)
+  const percent = Math.round(amount * 100)
   const [rate, setRate] = useState(speed)
   const ref = useRef<HTMLCanvasElement>(null)
   const points = useMemo(() => stroke?.points ?? samples('乱涂'), [stroke])
@@ -90,7 +91,7 @@ export function Tune({ en, day, stroke, detail, speed, tune }: Props) {
       ctx.strokeStyle = day ? '#506881bd' : '#b6c2d2bd'
       ctx.lineWidth = 1.75
       line(ctx, points)
-      const crest = ridge(points, percent / 100).line
+      const crest = ridge(points, amount).line
       ctx.beginPath()
       for (let i = 0; i < crest.length; i++) ctx.lineTo((i * width) / (crest.length - 1), crest[i] * height)
       ctx.strokeStyle = day ? '#a65416' : '#ffcc84'
@@ -98,7 +99,7 @@ export function Tune({ en, day, stroke, detail, speed, tune }: Props) {
       ctx.stroke()
     })
     return () => cancelAnimationFrame(frame)
-  }, [day, points, percent])
+  }, [day, points, amount])
 
   return (
     <div id="tunePanel">
@@ -122,7 +123,7 @@ export function Tune({ en, day, stroke, detail, speed, tune }: Props) {
         step={1}
         value={percent}
         aria-valuetext={percent + '%'}
-        onChange={(e) => setPercent(e.currentTarget.valueAsNumber)}
+        onChange={(e) => setAmount(e.currentTarget.valueAsNumber / 100)}
       />
       <div className="panel-row panel-scale">
         <span>{en ? 'Softer' : '更柔和'}</span>
@@ -136,7 +137,7 @@ export function Tune({ en, day, stroke, detail, speed, tune }: Props) {
           </button>
         ))}
       </div>
-      <button id="apply" className="panel-apply" onClick={() => tune(percent / 100, rate)}>
+      <button id="apply" className="panel-apply" onClick={() => tune(amount, rate)}>
         {en ? 'Apply' : '完成'}
       </button>
     </div>
@@ -145,10 +146,11 @@ export function Tune({ en, day, stroke, detail, speed, tune }: Props) {
 
 function Print({
   en,
+  clock,
   exportArt,
   download,
   vertical,
-}: Pick<Props, 'en' | 'exportArt' | 'download'> & { vertical: boolean }) {
+}: Pick<Props, 'en' | 'clock' | 'exportArt' | 'download'> & { vertical: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -166,7 +168,7 @@ function Print({
       }
     })
     return () => cancelAnimationFrame(frame)
-  }, [exportArt, vertical])
+  }, [exportArt, vertical, clock])
 
   return (
     <button id={vertical ? 'portrait' : 'wide'} onClick={() => download(vertical)}>
@@ -177,7 +179,7 @@ function Print({
   )
 }
 
-export function Save({ en, exportArt, download }: Props) {
+export function Save({ en, clock, exportArt, download }: Props) {
   return (
     <div id="savePanel">
       <p>
@@ -185,8 +187,8 @@ export function Save({ en, exportArt, download }: Props) {
           ? 'Save a print without lettering. The moon returns in the phone wallpaper.'
           : '保存一张无字的画。月亮会回到手机壁纸上。'}
       </p>
-      <Print en={en} exportArt={exportArt} download={download} vertical />
-      <Print en={en} exportArt={exportArt} download={download} vertical={false} />
+      <Print en={en} clock={clock} exportArt={exportArt} download={download} vertical />
+      <Print en={en} clock={clock} exportArt={exportArt} download={download} vertical={false} />
     </div>
   )
 }

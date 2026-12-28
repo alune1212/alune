@@ -9,6 +9,7 @@ export type Desk = {
   phase: Phase
   stroke: Stroke | null
   saved: Stroke | null
+  sessionStroke: Stroke | null
   mine: boolean
   armed: boolean
   paused: boolean
@@ -23,6 +24,7 @@ const initialDesk = (): Desk => {
     phase: saved ? 'done' : 'empty',
     stroke: saved,
     saved,
+    sessionStroke: null,
     mine: !!saved,
     detail: saved?.detail ?? 0.55,
     speed: 1,
@@ -122,9 +124,7 @@ export class Studio {
       'storage',
       (e) => {
         if (e.key !== key && e.key !== null) return
-        const saved = readStroke()
-        if (this.state.mine && this.pointer === null) this.load(saved, Boolean(saved), false)
-        this.update({ saved })
+        this.syncSaved()
       },
       { signal },
     )
@@ -242,9 +242,21 @@ export class Studio {
     }
   }
 
+  // 操作可能早于其他标签页的 storage 事件到达，写入前也要核对原笔。
+  private syncSaved() {
+    const saved = readStroke()
+    if (JSON.stringify(saved) === JSON.stringify(this.state.saved)) return
+    if (this.state.mine && !this.state.sessionStroke && this.pointer === null)
+      this.load(saved, Boolean(saved), false)
+    this.update({ saved })
+  }
+
   private commit(stroke: Stroke) {
-    if (remember(stroke)) this.update({ saved: stroke })
-    else this.error('浏览器无法记住笔迹，可保存成画', 'Storage unavailable. You can still save a print.')
+    if (remember(stroke)) this.update({ saved: stroke, sessionStroke: null })
+    else {
+      this.update({ sessionStroke: stroke })
+      this.error('浏览器无法记住笔迹，可保存成画', 'Storage unavailable. You can still save a print.')
+    }
   }
 
   sample(id: string) {
@@ -259,27 +271,31 @@ export class Studio {
   }
 
   recover() {
-    const saved = readStroke()
-    this.update({ saved })
+    this.syncSaved()
+    const saved = this.state.sessionStroke ?? this.state.saved
     if (!saved) return
     this.visit('work', true)
     this.load(saved, true, false)
   }
 
-  forget() {
+  forget(expected: Stroke | null) {
+    this.syncSaved()
+    if (!expected || this.state.saved !== expected) return
     if (!remember(null)) {
       this.error('请确认浏览器允许清除笔迹', 'Could not clear the saved stroke.')
       return
     }
     this.update({ saved: null })
-    if (this.state.mine) {
+    if (this.state.mine && !this.state.sessionStroke) {
       this.update({ detail: 0.55 })
       this.load(null, false, false)
     }
   }
 
-  tune(detail: number, speed: number) {
+  tune(detail: number, speed: number, expected: Stroke | null) {
+    this.syncSaved()
     const { stroke, mine } = this.state
+    if (stroke !== expected) return
     this.update({ detail, speed })
     if (!stroke || detail === stroke.detail) return
     const next = { ...stroke, detail }
@@ -348,9 +364,10 @@ export class Studio {
   }
 
   arm() {
+    if (this.state.armed) return this.disarm()
     if (this.layout.position.lift !== 0) this.visit('work', true)
-    this.update({ armed: !this.state.armed })
-    if (this.state.armed) this.error('按住画面拖动，松开后临摹', 'Draw a line, then release')
+    this.update({ armed: true })
+    this.error('按住画面拖动，松开后临摹', 'Draw a line, then release')
   }
 
   disarm() {
@@ -420,8 +437,10 @@ export class Studio {
   exportArt = (vertical: boolean, large: boolean) => this.painter.exportArt(vertical, large)
 
   async download(vertical: boolean) {
+    const stroke = this.state.stroke
     const name = fileName(this.light, vertical)
     if (vertical && !this.moon.naturalWidth) await this.moon.decode()
+    if (!stroke || stroke !== this.state.stroke) throw Error('导出期间画作已变化')
     const picture = this.exportArt(vertical, true)
     const file = await new Promise<Blob | null>((resolve) => picture.toBlob(resolve, 'image/png'))
     picture.width = picture.height = 1

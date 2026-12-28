@@ -40,19 +40,29 @@ function show(node: HTMLElement, alpha: number) {
   node.style.visibility = alpha < 0.005 ? 'hidden' : 'visible'
 }
 
-// Retain the same sentence's relative position across rotation and language changes.
-export function bookmark() {
-  const height = innerHeight
-  const offset = scrollY / height
-  const anchor = [...document.querySelectorAll<HTMLElement>('.leaf, #echo')].find((el) => {
-    const bounds = el.getBoundingClientRect()
-    return bounds.top <= height / 2 && bounds.bottom > height / 2
+// 优先定位到屏幕中央的段落，留白处按整章的相对进度恢复。
+function readingLayout() {
+  const y = scrollY
+  const nodes = [
+    ...document.querySelectorAll<HTMLElement>('.leaf p'),
+    ...document.querySelectorAll<HTMLElement>('.leaf, #echo'),
+  ]
+  const anchors = nodes.map((node) => {
+    const { top, height } = node.getBoundingClientRect()
+    return { node, start: y + top, height }
   })
-  const start = anchor ? anchor.getBoundingClientRect().top / height : 0
+  return { anchors, lang: document.documentElement.lang }
+}
+
+export function bookmark(layout = readingLayout(), y = scrollY, height = innerHeight) {
+  const center = y + height / 2
+  const anchor = layout.anchors.find((a) => a.start <= center && a.start + a.height > center)
+  const progress = anchor ? (center - anchor.start) / anchor.height : y / height
   return () => {
-    const top = anchor
-      ? scrollY + anchor.getBoundingClientRect().top - start * innerHeight
-      : offset * innerHeight
+    const bounds = anchor?.node.getBoundingClientRect()
+    const top = bounds
+      ? scrollY + bounds.top + progress * bounds.height - innerHeight / 2
+      : progress * innerHeight
     window.scrollTo({ top, behavior: 'instant' })
   }
 }
@@ -75,21 +85,21 @@ export class Layout {
   width = 0
   height = 0
   position = passage(0)
+  private reading?: ReturnType<typeof readingLayout>
+  private lastY = 0
 
   measure() {
     const old = this.height
     const next = this.studio.clientHeight
     const width = this.studio.clientWidth
     if (!next || !width) return false
-    const ratio = old ? scrollY / old : 0
-    const restore = ratio > 2.29 ? bookmark() : null
+    const changed = next !== old || width !== this.width
+    const restore = changed && this.reading ? bookmark(this.reading, this.lastY, old) : null
     this.height = next
     this.width = width
     document.documentElement.style.setProperty('--vh', next + 'px')
-    if (old && next !== old && ratio) {
-      if (restore) restore()
-      else window.scrollTo({ top: ratio * next, behavior: 'instant' })
-    }
+    this.reading = undefined
+    restore?.()
     return true
   }
 
@@ -104,6 +114,11 @@ export class Layout {
   }
 
   update(empty: boolean, drawing: boolean) {
+    // 旋转时浏览器会先重排并截短滚动距离。保留旧版式，正常滚动只更新位置。
+    if (this.width === innerWidth && this.height === innerHeight) {
+      this.lastY = scrollY
+      if (this.reading?.lang !== document.documentElement.lang) this.reading = readingLayout()
+    }
     const p = (this.position = passage(scrollY / this.height))
     const lift = 'translate3d(0,' + p.lift * 100 + '%,0)'
     this.back.style.transform = lift

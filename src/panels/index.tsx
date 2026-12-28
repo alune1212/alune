@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Stroke } from '../art/index.ts'
+import type { Clock as SceneClock } from '../visit.ts'
 import { Clock } from './Clock'
 import { Samples, Save, Tune } from './Drawing'
 import './panels.css'
@@ -22,13 +23,12 @@ export interface Props {
   en: boolean
   day: boolean
   hasSaved: boolean
-  mine: boolean
+  canRecover: boolean
   raw: boolean
   stroke: Stroke | null
   detail: number
   speed: number
-  minutes: number
-  live: boolean
+  clock: SceneClock
   selectTime: (minute: number) => void
   follow: () => void
   tour: () => void
@@ -40,7 +40,7 @@ export interface Props {
   notify: (message: string) => void
 }
 
-function Tools({ en, stroke, hasSaved, mine, raw, open, action, notify }: Props) {
+function Tools({ en, stroke, hasSaved, canRecover, raw, open, action, notify }: Props) {
   async function fullScreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
@@ -64,7 +64,7 @@ function Tools({ en, stroke, hasSaved, mine, raw, open, action, notify }: Props)
           </button>
         </>
       )}
-      {hasSaved && !mine && (
+      {canRecover && (
         <button id="recover" onClick={() => action('recover')}>
           {en ? 'Return to my last stroke' : '看上次的一笔'}
         </button>

@@ -5,7 +5,7 @@ type Props = {
   hidden: boolean
   desk: Desk
   studio: Studio
-  work: () => void
+  work: (keyboard: boolean) => void
   save: () => void
   clearNotice: () => void
 }
@@ -55,7 +55,7 @@ export function Artwork({ en, hidden, desk, studio, work, save, clearNotice }: P
       <button
         id="scrollCue"
         aria-label={en ? 'Go to Mountains from a Line' : '前往《一线成山》'}
-        onClick={work}
+        onClick={(event) => work(event.detail === 0)}
       />
       {raw && <div id="rawNote">{en ? 'Original stroke' : '原笔'}</div>}
       <div id="center">
