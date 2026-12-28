@@ -24,6 +24,12 @@ npm run dev
 
 首次使用 Playwright 请执行 `npx playwright install chromium webkit`。打包需要系统提供 `zip` 和 `unzip`。发布、验收和回滚步骤见[发布清单](docs/release.md)。
 
+## 自动发布
+
+推送到 `main` 后，[ALUNE 工作流](https://github.com/alune1212/alune/actions/workflows/gallery.yml) 会安装锁定依赖、审计、运行测试并构建网站。全部通过且提交仍是 `main` 最新版本时，自动发布到 [GitHub Pages](https://alune1212.github.io/alune/)，随后逐个比对线上文件。无需在本机提交 `dist/` 或推送 `gh-pages`。
+
+拉取请求和 `release/**` 分支只验收。失败排查、手动重发与回滚见[发布清单](docs/release.md)。
+
 ## 项目结构
 
 - `src/App.tsx` 管理导航、语言、设置与题记。`src/Artwork.tsx` 提供画桌、进度和键盘操作。

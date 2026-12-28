@@ -19,60 +19,126 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high
-      - run: npm run check
       - run: npx playwright install --with-deps --only-shell chromium webkit
-      - name: Test the production site over HTTP under /gallery/
-        run: npm run e2e
+      - name: Test, build and verify the production site over HTTP under /gallery/
+        run: npm run release
         env:
           ALUNE_HTTP: '1'
       - name: Collect UI evidence
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: browser-checks
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
       - name: Package the tested build
+        shell: bash
         run: |
           node scripts/package.mjs
           unpacked=$(mktemp -d)
           unzip -q output/release/ALUNE-dist.zip -d "$unpacked"
           diff -rq dist "$unpacked"
-          sha256sum dist/index.html dist/assets/* dist/moon.svg
+          (cd dist && sha256sum index.html moon.svg assets/*) | tee output/release/dist.sha256
           (cd output/release && sha256sum -c SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: alune-release
           path: output/release/
           if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
-        with:
-          path: dist/
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
+      contents: write
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency: github-pages
+    concurrency:
+      group: alune-pages
+      queue: max
     steps:
-      - name: Deploy exactly the artifact tested above
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: gh-pages
+          path: site
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: alune-release
+          path: release
+      - name: Stage the exact tested files and retain the previous hashed assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -c SHA256SUMS)
+          unzip -q release/ALUNE-dist.zip -d dist
+          (cd dist && sha256sum -c ../release/dist.sha256)
+          cd site
+          if [[ -f SHA256SUMS ]]; then
+            for asset in assets/*; do
+              grep -Fq "  $asset" SHA256SUMS || rm -- "$asset"
+            done
+          fi
+          cp -R ../dist/. .
+          cp ../release/dist.sha256 SHA256SUMS
+          touch .nojekyll
+          git add -A -- .nojekyll SHA256SUMS index.html moon.svg assets
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --allow-empty -m "Deploy ALUNE from $GITHUB_SHA"
+      - name: Publish only if this is still the latest main commit
+        id: deploy
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          pages=$(gh api "$repo/pages")
+          jq -e '.build_type == "legacy" and .source.branch == "gh-pages" and .source.path == "/"' <<< "$pages" >/dev/null
+          latest=$(gh api "$repo/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipped an outdated build. Current main is $latest."
+            exit 0
+          fi
+          revision=$(git rev-parse HEAD)
+          git push origin HEAD:refs/heads/gh-pages
+          # Pushes with GITHUB_TOKEN do not trigger the branch-based Pages build.
+          gh api --method POST "$repo/pages/builds" --jq .status
+          for attempt in {1..60}; do
+            build=$(gh api "$repo/pages/builds/latest" --jq '.commit + ":" + .status')
+            echo "$build"
+            case "$build" in
+              "$revision:built")
+                echo "url=$(jq -r .html_url <<< "$pages")" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              "$revision:errored"|"$revision:failed") exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Timed out waiting for Pages revision $revision"
+          exit 1
+      - name: Check the live HTTPS site against the tested build
+        if: steps.deploy.outputs.url != ''
+        env:
+          SITE_URL: ${{ steps.deploy.outputs.url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in dist/index.html dist/moon.svg dist/assets/*; do
+            path=${file#dist/}
+            url="${SITE_URL%/}/${path#index.html}?v=$GITHUB_SHA"
+            curl --proto '=https' -fsS --retry 3 --max-time 30 "$url" | cmp - "$file"
+            echo "Verified $path"
+          done
+          echo "Published [$GITHUB_SHA]($SITE_URL) and verified all files." >> "$GITHUB_STEP_SUMMARY"
