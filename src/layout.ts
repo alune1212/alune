@@ -45,7 +45,7 @@ function readingLayout() {
   const y = scrollY
   const nodes = [
     ...document.querySelectorAll<HTMLElement>('.leaf p'),
-    ...document.querySelectorAll<HTMLElement>('.leaf, #echo'),
+    ...document.querySelectorAll<HTMLElement>('.leaf'),
   ]
   const anchors = nodes.map((node) => {
     const { top, height } = node.getBoundingClientRect()
@@ -139,6 +139,7 @@ export class Layout {
     show(this.center, p.actions)
     show(this.cue, p.cue)
     this.rest.style.opacity = String(this.reduced.matches ? 1 : p.prose)
+    document.body.classList.toggle('reading', p.prose > 0.5)
     const ready = empty && p.atDesk
     this.studio.classList.toggle('ready', ready || drawing)
     this.paper.tabIndex = ready ? 0 : -1

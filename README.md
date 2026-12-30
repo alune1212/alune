@@ -1,6 +1,6 @@
 # ALUNE · 一线成山
 
-在月下画一条线，看它经一百次临摹变成山。沿山脚读《两步》，从一段提问走入思考目录，在《风停以后》的水面结束。
+在月下画一条线，看它经一百次临摹变成山。山脚退去后是一首无题短诗，最后停在《风停以后》的水面。
 
 ## 本地开发
 
@@ -36,7 +36,7 @@ npm run dev
 - `src/art/` 将归一化笔迹转成山脊和一百条临摹线，绘制月亮、天空、远山、近山与 PNG。山形和光线独立计算。
 - `src/studio.ts` 处理指针、取消、重演、显示原笔及保存画作。`src/layout.ts` 管理画层的位置和章节导航。
 - `src/visit.ts` 校验本地笔迹和时刻。`src/clock.ts` 跟随设备时间，或按选定的时刻预演一天。
-- `src/reading/articles/` 放置中英文对应的 Markdown。首行使用一级标题，空行分段，首段可用引用标记编写目录摘要，行末反斜线保留换行。支持的语法见 `src/reading/articles.ts`。更新《两步》时同步检查 `index.html` 中的无脚本正文。
+- `src/reading/articles/` 放置中英文对应的短诗 `poem.zh.md` 与 `poem.en.md`。诗无标题，空行分段，行末反斜线保留换行。支持的语法见 `src/reading/articles.ts`。更新短诗时同步检查 `index.html` 中的无脚本正文。
 - `src/panels/` 提供时钟、示例、调节、导出与清除确认等对话框。`src/assets/` 包含正式素材，无需本地原型和设计稿。
 
 产品约定见[私人美术馆](docs/gallery.md)。站点使用 Vite、React、TypeScript、Canvas 2D 和 Motion。运行时无需账户、数据库、外部字体和联网接口。浏览器只在当前来源保存最近一次有效手绘的坐标和细节参数。

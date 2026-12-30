@@ -1,39 +1,19 @@
-import stepsZh from './articles/two-steps.zh.md?raw'
-import stepsEn from './articles/two-steps.en.md?raw'
-import thoughtZh from './articles/thought.zh.md?raw'
-import thoughtEn from './articles/thought.en.md?raw'
-import mapZh from './articles/map.zh.md?raw'
-import mapEn from './articles/map.en.md?raw'
+import poemZh from './articles/poem.zh.md?raw'
+import poemEn from './articles/poem.en.md?raw'
 
-// Only a heading, optional quoted index excerpt, paragraphs and hard line breaks.
+// The poem has no title. Blank lines separate paragraphs and a trailing backslash keeps a line break.
 // Keep the text as strings so React escapes it and CSS can reflow it on phones.
-function readArticle(id: string, source: string) {
-  const [heading, ...blocks] = source
+function readPoem(source: string) {
+  const paragraphs = source
     .trim()
     .replace(/\r\n?/g, '\n')
     .split(/\n{2,}/)
-  const quoted = blocks[0]?.startsWith('> ')
-  const paragraphs = blocks.slice(quoted ? 1 : 0).map((block) => block.replace(/\\\n/g, '\n'))
-  if (!heading.startsWith('# ') || !paragraphs.length) {
-    throw new Error('Invalid article ' + id)
-  }
-  return {
-    id,
-    title: heading.slice(2),
-    excerpt: quoted ? blocks[0].slice(2) : paragraphs[0],
-    paragraphs,
-  }
+    .map((block) => block.replace(/\\\n/g, '\n'))
+  if (!paragraphs.length || paragraphs[0].startsWith('#')) throw new Error('Invalid poem')
+  return { id: 'poem', paragraphs }
 }
 
 export const articles = {
-  zh: {
-    steps: readArticle('two-steps', stepsZh),
-    thought: readArticle('thought', thoughtZh),
-    map: readArticle('map', mapZh),
-  },
-  en: {
-    steps: readArticle('two-steps', stepsEn),
-    thought: readArticle('thought', thoughtEn),
-    map: readArticle('map', mapEn),
-  },
+  zh: readPoem(poemZh),
+  en: readPoem(poemEn),
 }

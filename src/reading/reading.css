@@ -21,24 +21,11 @@
   visibility: hidden;
 }
 
-:where(#flow) :where(p, figure, h2, figcaption, ul, li),
+:where(#flow) :where(p, figure, figcaption),
 :where(#colophon) :where(h2, p) {
   margin: 0;
   padding: 0;
   font-weight: inherit;
-}
-
-#flow a {
-  display: block;
-  width: fit-content;
-  color: inherit;
-  text-decoration: none;
-  scroll-margin-block: calc(var(--top) + 3rem);
-}
-
-#flow a:focus-visible {
-  outline: 1px solid currentColor;
-  outline-offset: 8px;
 }
 
 #flow [tabindex='-1'] {
@@ -55,7 +42,7 @@
 }
 
 /* The opening sentence arrives before the body. Leave one longer pause after the shutter. */
-#two-steps {
+#poem {
   font-size: var(--prose);
   line-height: 1.65;
   letter-spacing: 0.13em;
@@ -66,13 +53,10 @@
   max-width: 88vw;
 }
 
-.story p,
-#thought p,
-.essay p {
+.story p {
   white-space: pre-line;
 }
-#flow:lang(zh) .story p,
-#flow:lang(zh) .essay p {
+#flow:lang(zh) .story p {
   text-wrap: balance;
 }
 #rest p {
@@ -80,111 +64,6 @@
 }
 #rest p:last-of-type {
   margin-block-start: clamp(1.55em, 7.65svh, 3.2em);
-}
-
-#signature {
-  margin: clamp(0.9em, 4.53svh, 2.3em) -0.3em 0 0;
-  font-size: 0.79em;
-  text-align: right;
-  letter-spacing: 0.09em;
-}
-
-#echo {
-  position: relative;
-  min-height: calc(0.48 * var(--vh));
-  font-size: var(--prose);
-  color: var(--soft);
-  pointer-events: auto;
-}
-
-#echo a {
-  margin-left: max(6vw, calc(50% - 9.45em));
-  max-width: 82vw;
-}
-
-#echo :is(span, small) {
-  display: block;
-  font-size: 0.8em;
-  line-height: 1.92;
-  letter-spacing: 0.12em;
-}
-
-#echo small {
-  font-size: 0.74em;
-  margin-top: clamp(14px, 1.7svh, 26px);
-  margin-left: -0.37em;
-}
-
-#echo a:hover,
-#flow .entry:hover small {
-  color: var(--ink);
-}
-#flow .entry:hover span {
-  color: var(--light);
-}
-
-.shelf {
-  width: min(55vw, 1150px);
-  display: grid;
-  grid-template-columns: 32.7% 1fr;
-  align-items: baseline;
-  transform: translateY(-1.6svh);
-}
-
-#indexTitle {
-  font-size: clamp(26px, 2.4vw, 47px);
-  letter-spacing: 0.62em;
-  line-height: 1.42;
-}
-
-.shelf ul {
-  display: grid;
-  row-gap: clamp(38px, 10.55svh, 155px);
-  list-style: none;
-}
-
-.entry span {
-  display: block;
-  font-size: clamp(24px, 2.2vw, 44px);
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-}
-
-.entry small {
-  display: block;
-  text-wrap: balance;
-  font-size: clamp(15px, 1.41vw, 27px);
-  line-height: 1.66;
-  color: var(--soft);
-  letter-spacing: 0.09em;
-  margin-top: 0.21em;
-}
-
-#thought p {
-  max-width: 85vw;
-  font-size: clamp(23px, 2.08vw, 44px);
-  line-height: 2.08;
-  letter-spacing: 0.16em;
-  text-align: center;
-}
-
-.essay {
-  width: min(80vw, 30em);
-  font-size: clamp(17px, 1.57vw, 30px);
-  line-height: 1.86;
-  letter-spacing: 0.107em;
-  transform: translate(2em, -2.8svh);
-}
-
-#mapTitle {
-  font-size: 1.65em;
-  letter-spacing: 0.16em;
-  line-height: 1.25;
-  margin-bottom: 1.4em;
-}
-
-.essay p + p {
-  margin-top: 1.63em;
 }
 
 .tide {
@@ -224,6 +103,24 @@
   line-height: 1.8;
   text-wrap: balance;
   transform: translateY(-0.75svh);
+}
+
+/* Chinese hangs beside the photograph as two vertical columns, like an inscription.
+   English keeps the horizontal caption. */
+#flow:lang(zh) .tide {
+  width: auto;
+  align-items: flex-start;
+  gap: clamp(26px, 3.4vw, 72px);
+}
+#flow:lang(zh) .water {
+  width: min(27.9vw, 54svh);
+}
+#flow:lang(zh) #windCaption {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.32em;
+  line-height: 2.1;
+  text-wrap: wrap;
+  transform: translateY(0.6em);
 }
 
 /* The colophon is separate from the scroll. Closing it returns to the same paragraph. */
@@ -274,35 +171,18 @@ html:has(#colophon:not([hidden])) {
 #colophon:lang(en) > div {
   width: 21em;
 }
-#flow:lang(en) #echo a {
-  margin-left: max(8vw, calc(50% - 11.5em));
-}
 
-#flow:lang(en)
-  :is(#two-steps, #echo span, #echo small, .entry span, .entry small, #thought p, .essay, #windCaption),
+#flow:lang(en) :is(#poem, #windCaption),
 #colophon:lang(en):not([hidden]) {
   letter-spacing: 0.022em;
 }
 
-#flow:lang(en) #indexTitle {
-  font-size: clamp(23px, 2.1vw, 41px);
-  letter-spacing: 0.02em;
-}
-
 @media (max-width: 1050px) {
-  .shelf {
-    transform: none;
-    width: 70vw;
-    grid-template-columns: 30% 1fr;
-  }
-  .shelf ul {
-    row-gap: 9svh;
-  }
-  .essay {
-    transform: none;
-  }
   .tide {
     width: 68vw;
+  }
+  #flow:lang(zh) .water {
+    width: min(38vw, 54svh);
   }
 }
 
@@ -311,7 +191,7 @@ html:has(#colophon:not([hidden])) {
   #colophon {
     --prose: clamp(15px, 4.73vw, 23px);
   }
-  #two-steps {
+  #poem {
     letter-spacing: 0.057em;
     line-height: 1.85;
   }
@@ -323,51 +203,6 @@ html:has(#colophon:not([hidden])) {
   }
   #rest p:last-of-type {
     margin-top: 6.3svh;
-  }
-  #echo a {
-    margin-left: max(8vw, calc(50% - 8.775em));
-  }
-  #echo :is(span, small) {
-    font-size: 0.83em;
-    letter-spacing: 0.08em;
-  }
-  .shelf {
-    display: block;
-    width: 80vw;
-  }
-  #indexTitle {
-    font-size: 26px;
-    margin-bottom: 7svh;
-    letter-spacing: 0.47em;
-  }
-  .shelf ul {
-    row-gap: 6svh;
-  }
-  .entry span {
-    font-size: clamp(20px, 5.25vw, 25px);
-  }
-  .entry small {
-    font-size: clamp(14px, 3.73vw, 18px);
-    margin-top: 0.55em;
-    letter-spacing: 0.065em;
-    line-height: 1.9;
-  }
-  #thought p {
-    font-size: clamp(17px, 5.1vw, 23px);
-    letter-spacing: 0.09em;
-  }
-  .essay {
-    font-size: clamp(16px, 4.2vw, 21px);
-    letter-spacing: 0.06em;
-    line-height: 2;
-  }
-  .essay p {
-    white-space: normal;
-  }
-  #echo span,
-  #thought p,
-  .essay p {
-    text-wrap: balance;
   }
   .tide {
     flex-direction: column;
@@ -383,10 +218,23 @@ html:has(#colophon:not([hidden])) {
     text-align: center;
     max-width: 88vw;
   }
+  #flow:lang(zh) .tide {
+    flex-direction: row;
+    justify-content: center;
+    gap: 7vw;
+  }
+  #flow:lang(zh) .water {
+    width: min(62vw, 42svh);
+  }
+  #flow:lang(zh) #windCaption {
+    font-size: clamp(15px, 4.3vw, 20px);
+    letter-spacing: 0.26em;
+    text-align: start;
+  }
   #colophon:not([hidden]) {
     letter-spacing: 0.055em;
   }
-  #flow:lang(en) #two-steps {
+  #flow:lang(en) #poem {
     font-size: clamp(15px, 4.05vw, 22px);
   }
   #flow:lang(en) .story {
@@ -402,9 +250,6 @@ html:has(#colophon:not([hidden])) {
   #flow,
   #colophon {
     --prose: clamp(15px, 3.8svh, 20px);
-  }
-  .shelf ul {
-    row-gap: 5svh;
   }
   #rest p:last-of-type {
     margin-top: 1.4em;
@@ -427,13 +272,15 @@ html:has(#colophon:not([hidden])) {
   #windCaption {
     max-width: 43vw;
   }
+  #flow:lang(zh) .tide {
+    width: auto;
+  }
+  #flow:lang(zh) .water {
+    width: min(36vw, 50svh);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #flow a,
-  #flow .entry :is(span, small) {
-    transition: color 0.35s ease;
-  }
   body.tour :is(#flow, #colophon) {
     transition:
       background-color 1s,

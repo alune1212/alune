@@ -55,14 +55,14 @@ export function App() {
   useLayoutEffect(() => {
     language.current = en
     document.documentElement.lang = en ? 'en' : 'zh-CN'
-    document.title = en ? 'ALUNE · Mountains from a Line and Two Steps' : 'ALUNE · 一线成山与两步'
+    document.title = en ? 'ALUNE · Mountains from a Line' : 'ALUNE · 一线成山'
     document
       .querySelector('meta[name="description"]')
       ?.setAttribute(
         'content',
         say(
-          'ALUNE 私人美术馆。画下一条线，看它在一百次临摹中长成山。读《两步》《第一百零一次》与《地图之外》。',
-          'ALUNE. Follow a line through a hundred copies. Read Two Steps, The Hundred and First Copy, and Beyond the Map.',
+          'ALUNE 私人美术馆。画下一条线，看它在一百次临摹中长成山。',
+          'ALUNE. Draw a line and watch it become mountains over a hundred copies.',
         ),
       )
   }, [en])
@@ -230,9 +230,6 @@ export function App() {
           <button id="works" onClick={(event) => visit('work', event.detail === 0)}>
             {say('作品', 'Works')}
           </button>
-          <button id="essays" onClick={() => visit('directory')}>
-            {say('思考', 'Thoughts')}
-          </button>
           <button
             id="about"
             aria-controls="colophon"
@@ -307,11 +304,6 @@ export function App() {
       <div id="overhang" aria-hidden="true" />
       <Reading
         en={en}
-        visit={(id, from) => {
-          // 自然滚到目录的访客也应能从文章后退到目录。
-          chapter(from, true)
-          visit(id)
-        }}
         morning={air.morning}
         sunset={air.sunset}
         hiddenBehindAbout={about || menu}

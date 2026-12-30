@@ -7,7 +7,7 @@ const index = readFileSync('dist/index.html', 'utf8')
 const assets = readdirSync('dist/assets')
 const all = readdirSync('dist', { recursive: true, encoding: 'utf8' })
 assert.ok(all.every((path) => !/(?:\.map|\.html\.bak|\.ts|\.env|\.zip)$/.test(path)))
-assert.match(index, /<title>ALUNE · 一线成山与两步<\/title>/)
+assert.match(index, /<title>ALUNE · 一线成山<\/title>/)
 assert.doesNotMatch(index, /(?:localhost|127\.0\.0\.1|\/src\/|一日成山|data:image\/png)/)
 for (const [, path] of index.matchAll(/(?:href|src)="([^"]+)"/g)) {
   assert.ok(path.startsWith('./') && readFileSync('dist/' + path).length > 0, path)

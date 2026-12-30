@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#brand')).toBeVisible()
 })
 
-async function navigate(page: Page, id: 'essays' | 'about' | 'lang') {
+async function navigate(page: Page, id: 'about' | 'lang') {
   const menu = page.locator('#menu')
   if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) !== 'true') {
     await menu.click()
@@ -18,7 +18,7 @@ async function checkReadingWidth(page: Page) {
   // Overflow: clip can conceal a misplaced column even when the page has no scrollbar.
   const outside = await page.evaluate(() => {
     const limit = document.documentElement.clientWidth
-    const selectors = '.story, #echo a, .shelf, #thought p, .essay, .water, #windCaption'
+    const selectors = '.story, .water, #windCaption'
     const clipped = [...document.querySelectorAll(selectors)]
       .filter((node) => {
         const { left, right } = node.getBoundingClientRect()
@@ -31,19 +31,22 @@ async function checkReadingWidth(page: Page) {
   expect(outside).toEqual([])
 }
 
-test('思考目录可直达《两步》，再从文末的一问进入《第一百零一次》', async ({ page }) => {
-  await navigate(page, 'essays')
-  await expect(page.locator('#indexTitle')).toBeInViewport()
-  await expect(page.locator('#directory .entry span')).toHaveText(['两步', '第一百零一次', '地图之外'])
-  await checkReadingWidth(page)
-
-  await page.locator('#directory a[href="#two-steps"]').click()
-  await expect(page).toHaveURL(/#two-steps$/)
+test('短诗不印标题，按诗行排版，读完直接到水面', async ({ page }) => {
+  await page.goto('./#poem')
   const opening = page.locator('#beginning')
   await expect(opening).toBeInViewport()
   await expect(opening).toHaveText('月亮原本被屋檐遮住了一半。')
-  await expect(page.locator('#signature')).toBeInViewport()
+  // 诗没有标题：页面、读屏名称和地址片段都不出现「两步」。
+  await expect(page).toHaveURL(/#poem$/)
+  await expect(page.locator('#poem')).not.toHaveAttribute('aria-label')
+  await expect(page.locator('#poem')).not.toHaveAttribute('aria-labelledby')
+  await expect(page.locator('#poem :is(h1, h2, h3)')).toHaveCount(0)
+  await expect(page.locator('#rest p').last()).toHaveText('照片里最像他的，\n是没拍进去的那两步。')
   await expect(page.locator('#rest')).toHaveCSS('opacity', '1')
+  // 只保留月亮、画作、短诗、水面和关于。
+  await expect(page.locator('#essays, #echo, #directory, #thought, #map')).toHaveCount(0)
+  await expect(page.locator('#flow > .leaf')).toHaveCount(2)
+  await expect(page.locator('#poem + #wind')).toHaveCount(1)
   // At both reference sizes the deliberate breaks must fit without a trailing orphan.
   await page.evaluate(() => document.fonts.ready.then(() => true))
   const lines = await page
@@ -54,33 +57,42 @@ test('思考目录可直达《两步》，再从文末的一问进入《第一�
       ),
     )
   expect(lines).toEqual([1, 2, 1, 2])
-
-  await page.locator('#echo a').click()
-  await expect(page).toHaveURL(/#thought$/)
-  await expect(page.locator('#thought p')).toBeInViewport()
-  await expect(page.locator('#thought p')).toContainText('最后一幅画，究竟是谁画的？')
+  await checkReadingWidth(page)
 })
 
-test('中英文切换保留阅读章节，打开和关闭「关于」保留原位置', async ({ page }) => {
-  await navigate(page, 'essays')
-  await expect(page.locator('#indexTitle')).toBeInViewport()
+test('阅读时导航与底栏退后，悬停或回到月下时恢复', async ({ page, browserName }) => {
+  const footer = page.locator('footer')
+  await expect(footer).toHaveCSS('opacity', '1')
+  await page.goto('./#poem')
+  await expect(page.locator('#beginning')).toBeInViewport()
+  await expect(page.locator('body')).toHaveClass(/\breading\b/)
+  await expect(footer).toHaveCSS('opacity', '0.32')
+  if (browserName === 'chromium') {
+    await page.locator('#time').hover()
+    await expect(footer).toHaveCSS('opacity', '1')
+  }
+  await navigate(page, 'about')
+  await expect(page.locator('#colophon')).toBeVisible()
+  if (browserName === 'chromium') await expect(page.locator('#navigation')).toHaveCSS('opacity', '1')
+  await navigate(page, 'about')
+  await page.locator('#brand').click()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  await expect(page.locator('body')).not.toHaveClass(/\breading\b/)
+  await expect(footer).toHaveCSS('opacity', '1')
+})
+
+test('中英文切换保留阅读位置，打开和关闭「关于」保留原位置', async ({ page }) => {
+  await page.goto('./#poem')
+  const last = page.locator('#rest p').last()
+  await last.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await navigate(page, 'lang')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.locator('#indexTitle')).toHaveText('Thoughts')
-  await expect(page.locator('#indexTitle')).toBeInViewport()
-  await expect(page.locator('#directory .entry span')).toHaveText([
-    'Two Steps',
-    'The Hundred and First Copy',
-    'Beyond the Map',
-  ])
+  await expect(last).toContainText('the two steps it left out.')
+  await expect(last).toBeInViewport()
   await checkReadingWidth(page)
-  await page.locator('#directory a[href="#map"]').click()
-  const title = page.locator('#mapTitle')
-  await expect(title).toHaveText('Beyond the Map')
-  await expect(title).toBeInViewport()
-  // An exact chapter boundary would hide a reset to the start of the essay.
-  await page.evaluate(() => window.scrollBy({ top: 48, behavior: 'instant' }))
-  const position = () => title.evaluate((node) => node.getBoundingClientRect().top)
+  // An exact chapter boundary would hide a reset to the start of the poem.
+  await page.evaluate(() => window.scrollBy({ top: 24, behavior: 'instant' }))
+  const position = () => last.evaluate((node) => node.getBoundingClientRect().top)
   const before = await position()
 
   await navigate(page, 'about')
@@ -95,8 +107,8 @@ test('中英文切换保留阅读章节，打开和关闭「关于」保留原�
 
   await navigate(page, 'lang')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
-  await expect(title).toHaveText('地图之外')
-  await expect(title).toBeInViewport()
+  await expect(last).toHaveText('照片里最像他的，\n是没拍进去的那两步。')
+  await expect(last).toBeInViewport()
 })
 
 test('三层水面图均可加载，图文是页面终点，点击 ALUNE 回到月下', async ({ page }) => {
@@ -106,6 +118,7 @@ test('三层水面图均可加载，图文是页面终点，点击 ALUNE 回到�
   await expect(page.locator('#flow > :last-child')).toHaveAttribute('id', 'wind')
   await expect(page.locator('#windCaption')).toHaveText('风停以后，水面还记得它。')
   await expect(page.locator('#windCaption')).toBeInViewport()
+  await expect(page.locator('#windCaption')).toHaveCSS('writing-mode', 'vertical-rl')
   await expect(page.locator('.water')).toBeInViewport({ ratio: 0.99 })
   const images = page.locator('.water img')
   await expect(images).toHaveCount(3)
@@ -133,38 +146,6 @@ test('三层水面图均可加载，图文是页面终点，点击 ALUNE 回到�
   await expect(page.locator('#scrollCue')).toBeVisible()
 })
 
-test('目录链接支持分享、后退、前进和刷新', async ({ page }) => {
-  await page.goto('./#directory')
-  await expect(page.locator('#indexTitle')).toBeInViewport()
-  await page.locator('#directory a[href="#map"]').click()
-  await expect(page.locator('#mapTitle')).toBeInViewport()
-  await expect(page).toHaveURL(/#map$/)
-
-  await page.goBack()
-  await expect(page).toHaveURL(/#directory$/)
-  await expect(page.locator('#indexTitle')).toBeInViewport()
-  await page.goForward()
-  await expect(page).toHaveURL(/#map$/)
-  await expect(page.locator('#mapTitle')).toBeInViewport()
-  await page.reload()
-  await expect(page.locator('#mapTitle')).toBeInViewport()
-  await page.locator('#tools').click()
-  await page.locator('#sample').click()
-  await page.locator('[data-id="双峰"]').click()
-  await expect(page.locator('#save')).toBeVisible()
-  await expect(page).toHaveURL(/#work$/)
-})
-
-test('从月下自然滚到目录后点击文章，后退仍回到目录', async ({ page }) => {
-  await page.locator('#directory').evaluate((node) => node.scrollIntoView())
-  await expect(page.locator('#indexTitle')).toBeInViewport()
-  await page.locator('#directory a[href="#map"]').click()
-  await expect(page.locator('#mapTitle')).toBeInViewport()
-  await page.goBack()
-  await expect(page).toHaveURL(/#directory$/)
-  await expect(page.locator('#indexTitle')).toBeInViewport()
-})
-
 test('键盘进入作品直接聚焦画布，成画后再次进入聚焦重画', async ({ page, browserName }) => {
   const works = page.locator('#works')
   if (browserName === 'chromium') {
@@ -186,9 +167,7 @@ test('键盘进入作品直接聚焦画布，成画后再次进入聚焦重画',
 
 test('分享链接可直接进入章节，切换章节后仍能回到画桌', async ({ page }) => {
   for (const [id, selector] of [
-    ['two-steps', '#beginning'],
-    ['directory', '#indexTitle'],
-    ['map', '#mapTitle'],
+    ['poem', '#beginning'],
     ['wind', '#windCaption'],
   ]) {
     await page.goto('./#' + id)
@@ -217,13 +196,14 @@ test('在水面横竖屏切换后仍停留在最后一章', async ({ page }) => 
   await expect(wind).toBeInViewport({ ratio: 0.99 })
 })
 
-test('窄屏切换语言后《地图之外》末段仍在视口中央', async ({ page }) => {
+test('窄屏切换语言后短诗末段仍在视口中央', async ({ page }) => {
   await resizeReading(page, 568, 320)
-  await page.goto('./#map')
-  await expect(page.locator('#mapTitle')).toBeInViewport()
+  await page.goto('./#poem')
+  await expect(page.locator('#beginning')).toBeInViewport()
+  const last = page.locator('#rest p').last()
+  await last.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await navigate(page, 'lang')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  const last = page.locator('#map p').last()
   await last.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const distance = () =>
     last.evaluate((node) => {

@@ -42,7 +42,7 @@ test('月下首屏、创作、选择天色、刷新恢复、清除后重访', as
   await page.setViewportSize(mobile ? { width: 426, height: 923 } : { width: 1672, height: 941 })
   await page.clock.setFixedTime(new Date('2026-12-25T14:14:00Z'))
   await page.goto('./')
-  await expect(page).toHaveTitle('ALUNE · 一线成山与两步')
+  await expect(page).toHaveTitle('ALUNE · 一线成山')
   await expect(page.locator('#time')).toContainText('22:14')
   await expect(page.locator('#moon')).toBeInViewport()
   await expect
@@ -161,14 +161,14 @@ test('画桌略微滚动后仍能一次取消落笔并恢复触摸滚动', async
   await expect(page.locator('#paper')).not.toHaveCSS('touch-action', 'none')
 })
 
-test('跳过创作照常读到《两步》，不留下示例笔迹', async ({ page }, info) => {
+test('跳过创作照常读到短诗，不留下示例笔迹', async ({ page }, info) => {
   await page.goto('./')
   await toDesk(page)
   await page.evaluate(() => window.scrollTo(0, innerHeight * 1.62))
   await expect(page.locator('#ink')).toHaveCSS('opacity', '1')
   expect(await paintedInk(page)).toBe(true)
-  await page.evaluate(() => document.getElementById('two-steps')?.scrollIntoView())
-  await expect(page.locator('#signature')).toBeInViewport()
+  await page.evaluate(() => document.getElementById('poem')?.scrollIntoView())
+  await expect(page.locator('#rest p').last()).toBeInViewport()
   await expect(page.locator('#overhang')).toHaveCSS('opacity', '1')
   await evidence(page, info, '04-reading')
   expect(await stored(page)).toBeNull()

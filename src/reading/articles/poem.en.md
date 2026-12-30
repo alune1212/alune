@@ -1,5 +1,3 @@
-# Two Steps
-
 The eaves hid half the moon.
 
 The photographer took two steps to the left.\
@@ -7,5 +5,5 @@ The whole moon slipped between two buildings.
 
 He pressed the shutter.
 
-Perhaps the most telling part of his photograph\
-was the two steps it never captured.
+What looks most like him in the photograph\
+is the two steps it left out.

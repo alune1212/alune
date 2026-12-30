@@ -2,7 +2,7 @@
   "name": "alune",
   "version": "1.0.0",
   "private": true,
-  "description": "ALUNE · 一线成山与两步",
+  "description": "ALUNE · 一线成山",
   "type": "module",
   "engines": {
     "node": ">=24.12"

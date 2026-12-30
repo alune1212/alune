@@ -82,7 +82,7 @@ export class Studio {
     const initial = location.hash.slice(1)
     const route = () => {
       const id = location.hash.slice(1)
-      if (['work', 'two-steps', 'directory', 'thought', 'map', 'wind', 'home', ''].includes(id))
+      if (['work', 'poem', 'wind', 'home', ''].includes(id))
         this.visit(id || 'home', true)
     }
     let resize = 0
